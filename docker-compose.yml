@@ -1,0 +1,19 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: shop
+    ports:
+      - "5432:5432"          # хост:контейнер — щоб Nest з Mac бачив БД
+    volumes:
+      - pgdata:/var/lib/postgresql/data   # дані переживуть перезапуск контейнера
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U app -d shop" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
