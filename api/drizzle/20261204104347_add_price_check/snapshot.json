@@ -1,0 +1,42 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "4883c3a1-ef17-4887-9623-7af50465d384",
+  "prevIds": [
+    "ec7cba6b-9504-4aae-893d-c1b2a1b9b59c"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "products"
+      ],
+      "writes": [
+        "s|ck|public.products.price_cents_non_negative",
+        "n|ck|public.products.price_cents_non_negative",
+        "e|ck|public.products.price_cents_non_negative",
+        "n|con|public.products.price_cents_non_negative"
+      ],
+      "reads": [
+        "n|tbl|public.products",
+        "n|sch|public",
+        "n|col|public.products.price_cents"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "products",
+        "name": "price_cents_non_negative",
+        "value": "\"price_cents\" >= 0",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
