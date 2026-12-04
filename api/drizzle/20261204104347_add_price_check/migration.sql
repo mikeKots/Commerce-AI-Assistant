@@ -1,0 +1,1 @@
+ALTER TABLE "products" ADD CONSTRAINT "price_cents_non_negative" CHECK ("price_cents" >= 0);
