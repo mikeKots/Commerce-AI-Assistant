@@ -17,7 +17,10 @@ export const products = pgTable(
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (t) => [check('price_cents_non_negative', sql`${t.priceCents} >= 0`)],
+  (t) => [
+    check('price_cents_non_negative', sql`${t.priceCents} >= 0`),
+    check('products_name_not_blank', sql`length(trim(${t.name})) > 0`),
+  ],
 );
 
 export type Product = typeof products.$inferSelect;
