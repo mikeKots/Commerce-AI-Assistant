@@ -23,8 +23,6 @@ const logger = new Logger('Database');
         const pool = new Pool({
           connectionString: config.get('DATABASE_URL', { infer: true }),
         });
-        // idle-з'єднання впало (БД перезапустилась, мережа) — логуємо, НЕ падаємо.
-        // Пул сам викине мертве з'єднання й відкриє нове при наступному запиті.
         pool.on('error', (err) =>
           logger.error(`Idle PG client error: ${err.message}`),
         );

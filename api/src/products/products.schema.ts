@@ -4,7 +4,6 @@ import { sql } from 'drizzle-orm';
 export const products = pgTable(
   'products',
   {
-    //  TS key         SQL column name
     id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
     sku: text('sku').notNull().unique(),
     name: text('name').notNull(),

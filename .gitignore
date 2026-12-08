@@ -22,3 +22,7 @@ lerna-debug.log*
 # temp directory
 .temp
 .tmp
+
+# Claude Code: personal notes & local settings (shared .claude/ config IS committed)
+CLAUDE.local.md
+.claude/settings.local.json
