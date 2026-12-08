@@ -1,0 +1,42 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "60dded74-c49a-4978-bc8e-2181c2009f46",
+  "prevIds": [
+    "4883c3a1-ef17-4887-9623-7af50465d384"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "products"
+      ],
+      "writes": [
+        "s|ck|public.products.products_name_not_blank",
+        "n|ck|public.products.products_name_not_blank",
+        "e|ck|public.products.products_name_not_blank",
+        "n|con|public.products.products_name_not_blank"
+      ],
+      "reads": [
+        "n|tbl|public.products",
+        "n|sch|public",
+        "n|col|public.products.name"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "products",
+        "name": "products_name_not_blank",
+        "value": "length(trim(\"name\")) > 0",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
