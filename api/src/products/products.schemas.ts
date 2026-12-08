@@ -14,3 +14,9 @@ export const updateProductSchema = createProductSchema
 export type UpdateProduct = z.infer<typeof updateProductSchema>;
 
 export const idParamSchema = z.coerce.number().int().positive();
+
+export const listProductsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  after: z.coerce.number().int().positive().optional(),
+});
+export type ListProductsQuery = z.infer<typeof listProductsQuerySchema>;

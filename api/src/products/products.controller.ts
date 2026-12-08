@@ -10,6 +10,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ProductsService } from './products.service.js';
 import {
@@ -18,12 +19,19 @@ import {
   updateProductSchema,
   type CreateProduct,
   type UpdateProduct,
+  listProductsQuerySchema,
+  type ListProductsQuery,
 } from './products.schemas.js';
 import { isUniqueViolation } from '../database/pg-errors.js';
 
 @Controller('products')
 export class ProductsController {
   constructor(private readonly products: ProductsService) {}
+
+  @Get()
+  list(@Query({ schema: listProductsQuerySchema }) query: ListProductsQuery) {
+    return this.products.list(query);
+  }
 
   @Post() // 201 by default
   async create(@Body({ schema: createProductSchema }) body: CreateProduct) {
