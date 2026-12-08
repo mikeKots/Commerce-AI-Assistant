@@ -1,0 +1,16 @@
+import { z } from 'zod';
+
+export const createProductSchema = z.object({
+  sku: z.string().trim().min(1).max(255),
+  name: z.string().trim().min(1).max(255),
+  priceCents: z.int().nonnegative(),
+  description: z.string().trim().max(5000).optional(),
+});
+export type CreateProduct = z.infer<typeof createProductSchema>;
+
+export const updateProductSchema = createProductSchema
+  .partial() // all fields is optional
+  .refine((o) => Object.keys(o).length > 0, 'at least one field required');
+export type UpdateProduct = z.infer<typeof updateProductSchema>;
+
+export const idParamSchema = z.coerce.number().int().positive();
