@@ -31,6 +31,9 @@
   - Money is integer cents (`priceCents`), never floats.
   - Types used in decorated signatures must be `import type`
     (`isolatedModules` + `emitDecoratorMetadata` → TS1272 otherwise).
+  - Never change DI imports (classes injected via constructor) to `import type`:
+    Nest resolves them from decorator metadata at runtime; `tsc` won't complain,
+    but the app fails with "Nest can't resolve dependencies".
   - ESM: relative imports end in `.js`; mocks are `vi.fn()`, not `jest.fn()`.
   - Pagination is keyset (`after` = last id, fetch `limit + 1`), not OFFSET.
 
