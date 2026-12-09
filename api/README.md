@@ -1,132 +1,104 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Commerce AI Assistant — API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+NestJS API over a product catalog in PostgreSQL (pgvector image). Products
+CRUD is in place; hybrid search, the LLM agent and the MCP server are on the
+roadmap. See the [root README](../README.md) for the project overview.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Requirements
 
-## Description
+- Node.js 26 (see `../.nvmrc`)
+- Docker (for PostgreSQL 17 + pgvector)
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Quick start
 
-## Project setup
+All commands run from `api/` unless noted.
 
 ```bash
-$ npm install
+# 1. Start the database (from the repo root)
+docker compose up -d db
+
+# 2. Install and configure
+npm ci
+cp .env.example .env
+
+# 3. Apply migrations, then run
+npm run db:migrate
+npm run start:dev          # http://localhost:3000
 ```
 
-## Compile and run the project
+Check it is up: `curl localhost:3000/health` → `{"status":"ok","db":"up"}`.
+
+## Configuration
+
+Environment variables are validated at startup (`src/config/env.schema.ts`);
+the app refuses to start if one is invalid.
+
+| Variable       | Required | Default       | Notes                                   |
+| -------------- | -------- | ------------- | --------------------------------------- |
+| `DATABASE_URL` | yes      | —             | `postgres://user:pass@host:5432/db`     |
+| `PORT`         | no       | `3000`        |                                         |
+| `NODE_ENV`     | no       | `development` | `development` \| `test` \| `production` |
+
+## API
+
+| Method   | Path            | Success          | Errors                                        |
+| -------- | --------------- | ---------------- | --------------------------------------------- |
+| `GET`    | `/health`       | 200              | 503 when the database is down                 |
+| `GET`    | `/products`     | 200, one page    | 400 invalid `limit` / `after`                 |
+| `POST`   | `/products`     | 201, the product | 400 invalid body, 409 duplicate               |
+| `GET`    | `/products/:id` | 200              | 404                                           |
+| `PATCH`  | `/products/:id` | 200              | 400 empty or invalid body, 404, 409 duplicate |
+| `DELETE` | `/products/:id` | 204              | 404                                           |
+
+Product body: `sku` (string), `name` (string), `priceCents` (integer cents,
+≥ 0), `description` (optional, ≤ 5000 chars). `PATCH` accepts any subset,
+but not an empty object.
+
+Pagination is keyset, not offset: `GET /products?limit=20&after=<last id>`.
+`limit` is 1–100 (default 20); pass the last `id` of a page as `after` to get
+the next one. Stable under concurrent inserts, fast on large tables.
+
+## Database and migrations
+
+Migrations live in `drizzle/` and are generated from the Drizzle schema
+(`src/**/*.schema.ts`):
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+npm run db:generate -- --name <snake_case>   # then READ the generated SQL
+npm run db:migrate
+npx drizzle-kit check                        # schema vs migrations drift
 ```
 
-## Run tests
+- Never edit a migration that is committed: it may already have run on
+  another database. Write a new one.
+- Invariants (non-blank name, non-negative price, unique SKU) are enforced by
+  database constraints, not only by request validation, so imports and
+  scripts that bypass HTTP cannot write invalid data.
+- Review generated SQL for operations that lock or rewrite large tables
+  before applying it to a database with real data.
+
+## Tests
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+npm test             # unit tests (Vitest), beside the code as *.spec.ts
+npm run test:e2e     # e2e tests in test/
 ```
 
-## Deployment
+CI runs `npm run format:check && npm run lint && npm run build && npm test`
+on every pull request; run the same before pushing.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+## Production
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+npm ci && npm run build
+npm run db:migrate   # before starting the new version
+npm run start:prod
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+The app closes connections on `SIGTERM` (shutdown hooks are enabled).
 
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
-
-```bash
-$ npx @nestjs/observe link
-```
-
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
-
-Or do it by hand:
-
-```bash
-$ npm install @nestjs/observe
-```
-
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
-
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+> **Known limitation:** `db:migrate` currently needs an `api/.env` file
+> (`drizzle.config.ts` calls `process.loadEnvFile()`, which throws when the
+> file is missing) and the `drizzle-kit` dev dependency. Environments that
+> only set variables, or install with `--omit=dev`, cannot run migrations
+> yet. Tracked for the deploy stage.
