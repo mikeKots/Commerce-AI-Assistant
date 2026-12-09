@@ -3,9 +3,18 @@
 # Why: a committed migration may already have run on other databases; editing it
 # causes schema drift. Fix with a new migration (`npm run db:generate`).
 # Untracked migrations (just generated, not committed yet) may still be edited.
+# Fail closed: if jq or the input is missing, block — a silent allow defeats the guard.
 set -uo pipefail
 
-file=$(jq -r '.tool_input.file_path // empty')
+fail() {
+  echo "protect-migrations: $1 — blocking to be safe" >&2
+  exit 2 # exit 2 = block the tool call, stderr goes back to Claude
+}
+
+command -v jq >/dev/null 2>&1 || fail "jq is not installed, cannot verify path"
+file=$(jq -r '.tool_input.file_path // empty') || fail "unreadable hook input"
+[[ -n "$file" ]] || fail "no file_path in tool input"
+
 [[ "$file" == "$CLAUDE_PROJECT_DIR/api/drizzle/"* ]] || exit 0
 
 if git -C "$CLAUDE_PROJECT_DIR" ls-files --error-unmatch "$file" >/dev/null 2>&1; then
