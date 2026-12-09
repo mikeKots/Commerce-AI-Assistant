@@ -1,3 +1,6 @@
+# Pinned so renaming the folder keeps the same container and DB volume.
+name: magento-ai-shopping-assistant
+
 services:
   db:
     image: pgvector/pgvector:pg17
