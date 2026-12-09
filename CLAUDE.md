@@ -1,4 +1,4 @@
-# Magento AI Shopping Assistant
+# Commerce AI Assistant
 
 Platform-agnostic AI shopping assistant: NestJS API over a product catalog with
 hybrid search (pgvector + full-text), an LLM agent and an MCP server.
