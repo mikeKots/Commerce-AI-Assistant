@@ -22,7 +22,15 @@ import {
   listProductsQuerySchema,
   type ListProductsQuery,
 } from './products.schemas.js';
-import { isUniqueViolation } from '../database/pg-errors.js';
+import { PG_ERROR, violatedConstraint } from '../database/pg-errors.js';
+
+// Known unique constraints → client-facing message; anything else stays a 409.
+function conflict(constraint: string, body: Partial<CreateProduct>) {
+  if (constraint === 'products_sku_key') {
+    return new ConflictException(`sku "${body.sku}" already exists`);
+  }
+  return new ConflictException('product conflicts with an existing product');
+}
 
 @Controller('products')
 export class ProductsController {
@@ -38,9 +46,8 @@ export class ProductsController {
     try {
       return await this.products.create(body);
     } catch (err) {
-      if (isUniqueViolation(err)) {
-        throw new ConflictException(`sku "${body.sku}" already exists`);
-      }
+      const constraint = violatedConstraint(err, PG_ERROR.uniqueViolation);
+      if (constraint !== null) throw conflict(constraint, body);
       throw err; // unknown error → let Nest answer 500
     }
   }
@@ -62,9 +69,8 @@ export class ProductsController {
       if (!product) throw new NotFoundException(`product with ${id} not found`);
       return product;
     } catch (err) {
-      if (isUniqueViolation(err)) {
-        throw new ConflictException(`sku "${body.sku}" already exists`);
-      }
+      const constraint = violatedConstraint(err, PG_ERROR.uniqueViolation);
+      if (constraint !== null) throw conflict(constraint, body);
       throw err; // unknown error → let Nest answer 500
     }
   }

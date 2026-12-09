@@ -4,10 +4,11 @@ import { ProductsController } from './products.controller.js';
 import { ProductsService } from './products.service.js';
 import type { CreateProduct, UpdateProduct } from './products.schemas.js';
 
-const pgError = (code: string) => Object.assign(new Error('pg'), { code });
+const pgError = (code: string, constraint?: string) =>
+  Object.assign(new Error('pg'), { code, constraint });
 // drizzle wraps the driver error: the PG code lives on `cause`
-const wrapped = (code: string) =>
-  new Error('Failed query', { cause: pgError(code) });
+const wrapped = (code: string, constraint?: string) =>
+  new Error('Failed query', { cause: pgError(code, constraint) });
 
 describe('ProductsController', () => {
   let controller: ProductsController;
@@ -95,9 +96,9 @@ describe('ProductsController', () => {
     ];
 
     it.each(cases)(
-      '$name: direct 23505 → ConflictException',
+      '$name: sku constraint → ConflictException naming the sku',
       async ({ mock, call, sku }) => {
-        mock().mockRejectedValue(pgError('23505'));
+        mock().mockRejectedValue(pgError('23505', 'products_sku_key'));
         const err = await call().catch((e: unknown) => e);
         expect(err).toBeInstanceOf(ConflictException);
         expect((err as Error).message).toContain(sku);
@@ -107,10 +108,39 @@ describe('ProductsController', () => {
     it.each(cases)(
       '$name: wrapped (cause) 23505 → ConflictException',
       async ({ mock, call }) => {
-        mock().mockRejectedValue(wrapped('23505'));
-        await expect(call()).rejects.toBeInstanceOf(ConflictException);
+        mock().mockRejectedValue(wrapped('23505', 'products_sku_key'));
+        const err = await call().catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(ConflictException);
+        expect((err as Error).message).toContain('already exists');
       },
     );
+
+    // Other or unnamed unique constraints must still be a 409, never a 500,
+    // and must not guess that the sku is the culprit.
+    it.each(
+      cases.flatMap((c) => [
+        { ...c, constraint: 'products_source_external_id_unique' },
+        { ...c, constraint: undefined },
+      ]),
+    )(
+      '$name: 23505 on constraint $constraint → generic ConflictException',
+      async ({ mock, call, sku, constraint }) => {
+        mock().mockRejectedValue(wrapped('23505', constraint));
+        const err = await call().catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(ConflictException);
+        expect((err as Error).message).not.toContain(sku);
+        expect((err as Error).message).toContain('conflicts');
+      },
+    );
+
+    it('update without sku never reports sku "undefined"', async () => {
+      service.update.mockRejectedValue(wrapped('23505', 'other_unique'));
+      const err = await controller
+        .update(1, { name: 'x' } as UpdateProduct)
+        .catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ConflictException);
+      expect((err as Error).message).not.toContain('undefined');
+    });
 
     it.each(cases)(
       '$name: unknown error is rethrown as-is',
