@@ -121,4 +121,83 @@ describe('ProductsController', () => {
       },
     );
   });
+
+  describe('list', () => {
+    it.each([
+      { name: 'empty query', query: {} },
+      { name: 'limit only', query: { limit: 5 } },
+      { name: 'limit and cursor', query: { limit: 20, after: 42 } },
+    ])(
+      'forwards $name to the service and returns its page as-is',
+      async ({ query }) => {
+        const page = { items: [{ id: 43 }], nextCursor: 43, hasMore: true };
+        service.list.mockResolvedValue(page);
+        const result = await controller.list(query as never);
+        expect(service.list).toHaveBeenCalledTimes(1);
+        expect(service.list).toHaveBeenCalledWith(query);
+        expect(result).toBe(page);
+      },
+    );
+
+    it('propagates service errors', async () => {
+      const boom = new Error('db down');
+      service.list.mockRejectedValue(boom);
+      await expect(controller.list({} as never)).rejects.toBe(boom);
+    });
+  });
+
+  describe('argument forwarding', () => {
+    it('create passes the body to the service', async () => {
+      service.create.mockResolvedValue({ id: 1 });
+      await controller.create(createBody);
+      expect(service.create).toHaveBeenCalledWith(createBody);
+    });
+
+    it.each([
+      {
+        name: 'findOne',
+        mock: service.findById,
+        call: () => controller.findOne(7),
+        value: { id: 7 },
+      },
+      {
+        name: 'remove',
+        mock: service.remove,
+        call: () => controller.remove(7),
+        value: true,
+      },
+    ])('$name passes the id to the service', async ({ mock, call, value }) => {
+      mock.mockResolvedValue(value);
+      await call();
+      expect(mock).toHaveBeenCalledWith(7);
+    });
+  });
+
+  describe('404 message', () => {
+    it.each([
+      {
+        name: 'findOne',
+        mock: service.findById,
+        call: () => controller.findOne(99),
+        result: null,
+      },
+      {
+        name: 'update',
+        mock: service.update,
+        call: () => controller.update(99, updateBody),
+        result: null,
+      },
+      {
+        name: 'remove',
+        mock: service.remove,
+        call: () => controller.remove(99),
+        result: false,
+      },
+    ])('$name mentions the id', async ({ mock, call, result }) => {
+      mock.mockResolvedValue(result);
+      const err = await call().catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(NotFoundException);
+      expect((err as Error).message).toContain('99');
+    });
+  });
 });
