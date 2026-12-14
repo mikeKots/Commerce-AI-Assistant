@@ -1,0 +1,183 @@
+import { Test } from '@nestjs/testing';
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { sql } from 'drizzle-orm';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { AppModule } from '../src/app.module.js';
+import { DRIZZLE } from '../src/database/database.constants.js';
+import { products } from '../src/products/products.schema.js';
+import { PG_ERROR, violatedConstraint } from '../src/database/pg-errors.js';
+
+// Shape of a product as it arrives over HTTP (dates are JSON strings).
+type ProductJson = {
+  id: number;
+  sku: string;
+  name: string;
+  priceCents: number;
+  description: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+// Returns the rejection reason; fails the test if the promise resolved.
+async function catchErr(p: Promise<unknown>): Promise<unknown> {
+  try {
+    await p;
+  } catch (err) {
+    return err;
+  }
+  throw new Error('expected promise to reject, but it resolved');
+}
+
+describe('Products (e2e)', () => {
+  let app: INestApplication<App>;
+  let db: NodePgDatabase;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+    db = app.get(DRIZZLE);
+  });
+
+  beforeEach(async () => {
+    // Second guard: check the DB the app is REALLY connected to,
+    // not just the env var that global-setup saw.
+    const { rows } = await db.execute<{ name: string }>(
+      sql`select current_database() as name`,
+    );
+    if (!rows[0].name.endsWith('_test')) {
+      throw new Error(`refusing to truncate "${rows[0].name}"`);
+    }
+    await db.execute(sql`truncate products restart identity`);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  // Creates via the real HTTP path, so validation + service + DB all run.
+  async function createProduct(sku: string): Promise<ProductJson> {
+    const res = await request(app.getHttpServer())
+      .post('/products')
+      .send({ sku, name: `Name ${sku}`, priceCents: 100 })
+      .expect(201);
+    return res.body as ProductJson;
+  }
+
+  async function createMany(count: number): Promise<void> {
+    for (let i = 1; i <= count; i++) await createProduct(`SKU-${i}`);
+  }
+
+  // Follows nextCursor until the end; returns ids grouped by page.
+  async function walkPages(limit: number): Promise<number[][]> {
+    const pages: number[][] = [];
+    let after: number | null = null;
+    do {
+      const query: Record<string, number> = { limit };
+      if (after !== null) query.after = after;
+
+      const res = await request(app.getHttpServer())
+        .get('/products')
+        .query(query)
+        .expect(200);
+
+      const body = res.body as {
+        items: ProductJson[];
+        nextCursor: number | null;
+      };
+      pages.push(body.items.map((p) => p.id));
+      after = body.nextCursor;
+      // Safety net: a broken cursor must fail the test, not hang it.
+      if (pages.length > 50) throw new Error('pagination never ended');
+    } while (after !== null);
+    return pages;
+  }
+
+  describe('GET /products (keyset pagination)', () => {
+    it('empty table → empty page, no cursor', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/products')
+        .expect(200);
+      expect(res.body).toEqual({ items: [], nextCursor: null });
+    });
+
+    it.each([
+      { rows: 3, limit: 2, pages: [[1, 2], [3]] },
+      {
+        rows: 4,
+        limit: 2,
+        pages: [
+          [1, 2],
+          [3, 4],
+        ],
+      }, // no empty 3rd page
+      { rows: 2, limit: 5, pages: [[1, 2]] },
+    ])('$rows rows, limit $limit → $pages', async ({ rows, limit, pages }) => {
+      await createMany(rows);
+      expect(await walkPages(limit)).toEqual(pages);
+    });
+  });
+
+  describe('POST /products', () => {
+    it('duplicate sku → 409 naming the sku', async () => {
+      await createProduct('shoes');
+
+      const res = await request(app.getHttpServer())
+        .post('/products')
+        .send({ sku: 'shoes', name: 'Other', priceCents: 10000 })
+        .expect(409);
+
+      expect(res.body.message).toBe('sku "shoes" already exists');
+    });
+  });
+
+  describe('DB constraints (writes that bypass zod)', () => {
+    it.each([
+      {
+        rule: 'blank name',
+        values: { sku: 'x', name: '   ', priceCents: 1 },
+        constraint: 'products_name_not_blank',
+      },
+      {
+        rule: 'negative price',
+        values: { sku: 'x', name: 'Valid', priceCents: -1 },
+        constraint: 'price_cents_non_negative',
+      },
+    ])('rejects $rule', async ({ values, constraint }) => {
+      const err = await catchErr(db.insert(products).values(values));
+      expect(violatedConstraint(err, PG_ERROR.checkViolation)).toBe(constraint);
+    });
+  });
+
+  it('full lifecycle: create → read → patch → delete → 404', async () => {
+    const server = app.getHttpServer();
+    const created = await createProduct('bag');
+
+    const got = await request(server)
+      .get(`/products/${created.id}`)
+      .expect(200);
+    expect(got.body).toEqual(created);
+
+    const patched = await request(server)
+      .patch(`/products/${created.id}`)
+      .send({ priceCents: 2500 })
+      .expect(200);
+    const updated = patched.body as ProductJson;
+    expect(updated).toEqual({
+      ...created,
+      priceCents: 2500,
+      updatedAt: updated.updatedAt, // checked separately below
+    });
+    expect(new Date(updated.updatedAt).getTime()).toBeGreaterThan(
+      new Date(created.updatedAt).getTime(),
+    );
+
+    await request(server).delete(`/products/${created.id}`).expect(204);
+    await request(server).get(`/products/${created.id}`).expect(404);
+    await request(server).delete(`/products/${created.id}`).expect(404);
+  });
+});
