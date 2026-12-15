@@ -26,3 +26,59 @@ jobs:
         - run: npm run lint
         - run: npm run build
         - run: npm test
+
+    e2e:
+      runs-on: ubuntu-latest
+
+      defaults:
+        run:
+          working-directory: api
+
+      services:
+        postgres:
+          image: pgvector/pgvector:pg17 # same image as docker-compose
+          env:
+            POSTGRES_USER: app
+            POSTGRES_PASSWORD: app
+            POSTGRES_DB: shop_test
+          ports:
+            - 5432:5432
+          # Job steps start only after Postgres accepts connections.
+          options: >-
+            --health-cmd "pg_isready -U app -d shop_test"
+            --health-interval 5s
+            --health-timeout 5s
+            --health-retries 10
+
+      env:
+        # Set here → global-setup skips .env.test; drizzle.config reads it too.
+        DATABASE_URL: postgres://app:app@localhost:5432/shop_test
+
+      steps:
+        - uses: actions/checkout@v4
+
+        - uses: actions/setup-node@v4
+          with:
+            node-version-file: .nvmrc
+            cache: npm
+            cache-dependency-path: api/package-lock.json
+
+        - run: npm ci
+
+        # Migration files are consistent (no collisions / broken snapshots).
+        - run: npx drizzle-kit check
+
+        # schema.ts changed but nobody ran db:generate → fail.
+        - name: Schema matches committed migrations
+          run: |
+            npx drizzle-kit generate --name ci_drift_check
+            if [ -n "$(git status --porcelain drizzle/)" ]; then
+              echo "::error::schema.ts changed without a migration (run npm run db:generate)"
+              git status --porcelain drizzle/
+              exit 1
+            fi
+
+        # Same CLI path a release will use, on an empty DB.
+        - run: npm run db:migrate
+
+        - run: npm run test:e2e
