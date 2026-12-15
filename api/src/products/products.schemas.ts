@@ -20,3 +20,11 @@ export const listProductsQuerySchema = z.object({
   after: z.coerce.number().int().positive().optional(),
 });
 export type ListProductsQuery = z.infer<typeof listProductsQuerySchema>;
+
+export const searchProductsQuerySchema = z.object({
+  // trim first, then min(1): "   " becomes "" and is rejected → 400,
+  // so the DB never gets an empty tsquery.
+  q: z.string().trim().min(1).max(200),
+  limit: z.coerce.number().int().min(1).max(50).default(10),
+});
+export type SearchProductsQuery = z.infer<typeof searchProductsQuerySchema>;
