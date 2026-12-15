@@ -21,6 +21,8 @@ import {
   type UpdateProduct,
   listProductsQuerySchema,
   type ListProductsQuery,
+  searchProductsQuerySchema,
+  type SearchProductsQuery,
 } from './products.schemas.js';
 import { PG_ERROR, violatedConstraint } from '../database/pg-errors.js';
 
@@ -39,6 +41,16 @@ export class ProductsController {
   @Get()
   list(@Query({ schema: listProductsQuerySchema }) query: ListProductsQuery) {
     return this.products.list(query);
+  }
+
+  // MUST be declared before ':id': Nest matches routes in declaration order,
+  // and GET /products/search would otherwise hit ':id' → zod rejects
+  // "search" as a number → 400.
+  @Get('search')
+  search(
+    @Query({ schema: searchProductsQuerySchema }) query: SearchProductsQuery,
+  ) {
+    return this.products.search(query.q, query.limit);
   }
 
   @Post() // 201 by default

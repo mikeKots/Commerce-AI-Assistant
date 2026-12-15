@@ -60,12 +60,24 @@ describe('Products (e2e)', () => {
   });
 
   // Creates via the real HTTP path, so validation + service + DB all run.
-  async function createProduct(sku: string): Promise<ProductJson> {
+  async function createProduct(
+    sku: string,
+    extra: Partial<{ name: string; description: string }> = {},
+  ): Promise<ProductJson> {
     const res = await request(app.getHttpServer())
       .post('/products')
-      .send({ sku, name: `Name ${sku}`, priceCents: 100 })
+      .send({ sku, name: `Name ${sku}`, priceCents: 100, ...extra })
       .expect(201);
     return res.body as ProductJson;
+  }
+
+  // Returns skus in the order the API ranked them — the thing we assert on.
+  async function searchSkus(q: string): Promise<string[]> {
+    const res = await request(app.getHttpServer())
+      .get('/products/search')
+      .query({ q }) // supertest URL-encodes: spaces, '-', quotes are safe
+      .expect(200);
+    return (res.body as ProductJson[]).map((c) => c.sku);
   }
 
   async function createMany(count: number): Promise<void> {
@@ -150,6 +162,67 @@ describe('Products (e2e)', () => {
     ])('rejects $rule', async ({ values, constraint }) => {
       const err = await catchErr(db.insert(products).values(values));
       expect(violatedConstraint(err, PG_ERROR.checkViolation)).toBe(constraint);
+    });
+  });
+
+  describe('GET /products/search', () => {
+    it('finds by exact code that stemming would break', async () => {
+      await createProduct('BAGS-01', { name: 'Travel Bag' });
+      await createProduct('OTHER');
+      expect(await searchSkus('BAGS-01')).toEqual(['BAGS-01']);
+    });
+
+    it('matches word forms: plural query finds singular name', async () => {
+      await createProduct('C1', { name: 'Leather Jacket' });
+      expect(await searchSkus('jackets')).toEqual(['C1']);
+    });
+
+    it('ranks name match above description match', async () => {
+      // Insert the LOWER-ranked row first: if ranking is removed,
+      // the id tie-break returns insertion order and the test fails.
+      await createProduct('IN-DESC', {
+        name: 'Mug',
+        description: 'warm jacket',
+      });
+      await createProduct('IN-NAME', { name: 'Winter Jacket' });
+      expect(await searchSkus('jacket')).toEqual(['IN-NAME', 'IN-DESC']);
+    });
+
+    it.each([
+      { case: 'missing q', query: {} },
+      { case: 'blank q', query: { q: '   ' } },
+      { case: 'q too long', query: { q: 'x'.repeat(201) } },
+      { case: 'limit 0', query: { q: 'a', limit: 0 } },
+    ])('$case → 400', async ({ query }) => {
+      await request(app.getHttpServer())
+        .get('/products/search')
+        .query(query)
+        .expect(400);
+    });
+
+    it('no match → 200 with empty array, not 404', async () => {
+      await createProduct('anotherTest1');
+      expect(await searchSkus('zzzz')).toEqual([]);
+    });
+
+    it('never exposes internal columns', async () => {
+      const created = await createProduct('anotherTest1');
+      const server = app.getHttpServer();
+
+      const bodies = [
+        created,
+        (await request(server).get(`/products/${created.id}`)).body,
+        (await request(server).get('/products')).body.items[0],
+        (
+          await request(server)
+            .get('/products/search')
+            .query({ q: 'anotherTest1' })
+        ).body[0],
+      ];
+      for (const body of bodies) {
+        expect(body).toBeDefined(); // every endpoint returned a product
+        expect(body).not.toHaveProperty('search');
+      }
     });
   });
 
