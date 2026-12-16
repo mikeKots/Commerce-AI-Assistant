@@ -1,17 +1,42 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
-import { ConfigModule } from '@nestjs/config';
+import { AiModule } from '@nestjs/ai';
+import { APP_PIPE } from '@nestjs/core';
+import { ConditionalModule, ConfigModule, ConfigService } from '@nestjs/config';
 import { envSchema } from './config/env.schema.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
 import { ProductsModule } from './products/products.module.js';
-import { APP_PIPE } from '@nestjs/core';
 import { StandardSchemaValidationPipe } from '@nestjs/common';
+import { selectEmbeddingModel } from './embeddings/select-embedding-model.js';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validationSchema: envSchema }),
+    ConditionalModule.registerWhen(
+      AiModule.forRootAsync({
+        isGlobal: true,
+        inject: [ConfigService],
+        useFactory: (config: ConfigService) => {
+          const selected = selectEmbeddingModel({
+            VOYAGE_API_KEY: config.get('VOYAGE_API_KEY'),
+            EMBEDDINGS_URL: config.get('EMBEDDINGS_URL'),
+            EMBEDDINGS_MODEL: config.get('EMBEDDINGS_MODEL'),
+          });
+          // registerWhen below already checked this; guard keeps types honest.
+          if (!selected) throw new Error('No embedding provider configured');
+          return {
+            // retry: false → a search query fails fast and falls back to full-text.
+            // Re-index can override per call: aiService.embedMany({ ..., retry: { attempts: 3 } }).
+            embeddingModels: {
+              default: { model: selected.model, retry: false },
+            },
+          };
+        },
+      }),
+      (env) => selectEmbeddingModel(env) !== null,
+    ),
     DatabaseModule,
     HealthModule,
     ProductsModule,
