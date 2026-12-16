@@ -5,6 +5,12 @@ import { Pool } from 'pg';
 
 // Runs once before all e2e tests (vitest globalSetup).
 export default async function setup() {
+  // e2e must never call a real embedding provider (network, cost, rate limits,
+  // flaky results), even if api/.env has one. Empty = unset for
+  // selectEmbeddingModel, and Nest config won't overwrite existing keys.
+  // Tests that need a model pass FakeEmbeddingModel explicitly.
+  process.env.VOYAGE_API_KEY = '';
+  process.env.EMBEDDINGS_URL = '';
   // CI passes DATABASE_URL directly; locally it comes from .env.test.
   if (!process.env.DATABASE_URL && existsSync('.env.test')) {
     process.loadEnvFile('.env.test');
