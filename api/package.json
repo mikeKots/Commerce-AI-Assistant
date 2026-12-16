@@ -22,7 +22,9 @@
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" \"*.ts\"",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed": "nest build && node dist/database/seed/seed.js",
+    "embeddings:reindex": "nest build && node dist/embeddings/reindex.js"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.106",

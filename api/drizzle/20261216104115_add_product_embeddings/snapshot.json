@@ -1,0 +1,262 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "8c0092d4-9ce7-480b-885e-13325d3a9ff3",
+  "prevIds": [
+    "ec766ddd-f8e0-481d-a2b9-bf2431a4bf3a"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "product_embeddings"
+      ],
+      "writes": [
+        "s|tbl|public.product_embeddings",
+        "n|tbl|public.product_embeddings",
+        "e|tbl|public.product_embeddings",
+        "n|rel|public.product_embeddings",
+        "n|type|public.product_embeddings",
+        "n|rel|public.product_embeddings_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "product_embeddings",
+        "product_embeddings_voyage_4_hnsw"
+      ],
+      "writes": [
+        "s|idx|public.product_embeddings_voyage_4_hnsw",
+        "n|idx|public.product_embeddings_voyage_4_hnsw",
+        "e|idx|public.product_embeddings_voyage_4_hnsw",
+        "n|rel|public.product_embeddings_voyage_4_hnsw"
+      ],
+      "reads": [
+        "n|tbl|public.product_embeddings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "product_embeddings",
+        "product_embeddings_nomic_embed_text_hnsw"
+      ],
+      "writes": [
+        "s|idx|public.product_embeddings_nomic_embed_text_hnsw",
+        "n|idx|public.product_embeddings_nomic_embed_text_hnsw",
+        "e|idx|public.product_embeddings_nomic_embed_text_hnsw",
+        "n|rel|public.product_embeddings_nomic_embed_text_hnsw"
+      ],
+      "reads": [
+        "n|tbl|public.product_embeddings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "product_embeddings"
+      ],
+      "writes": [
+        "s|fk|public.product_embeddings.product_embeddings_product_id_products_id_fkey",
+        "n|fk|public.product_embeddings.product_embeddings_product_id_products_id_fkey",
+        "e|fk|public.product_embeddings.product_embeddings_product_id_products_id_fkey",
+        "n|con|public.product_embeddings.product_embeddings_product_id_products_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.product_embeddings",
+        "n|sch|public",
+        "n|tbl|public.products",
+        "n|sch|public",
+        "n|col|public.product_embeddings.product_id",
+        "n|col|public.products.id",
+        "e|uniqueness|public.products.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "product_embeddings",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "product_embeddings",
+        "name": "product_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "product_embeddings",
+        "name": "model",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "product_embeddings",
+        "name": "content_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "product_embeddings",
+        "name": "embedding",
+        "type": "vector",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "product_embeddings",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "product_embeddings",
+        "name": "product_embeddings_voyage_4_hnsw",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "(\"embedding\"::vector(1024)) vector_cosine_ops",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"model\" = 'voyage-4'",
+        "with": "",
+        "method": "hnsw",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "product_embeddings",
+        "name": "product_embeddings_nomic_embed_text_hnsw",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "(\"embedding\"::vector(768)) vector_cosine_ops",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"model\" = 'nomic-embed-text'",
+        "with": "",
+        "method": "hnsw",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "product_embeddings",
+        "name": "product_embeddings_product_id_products_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "product_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "products",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "product_embeddings",
+        "name": "product_embeddings_pkey",
+        "columns": [
+          "product_id",
+          "model"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

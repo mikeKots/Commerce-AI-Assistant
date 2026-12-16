@@ -52,7 +52,11 @@ describe('Products (e2e)', () => {
     if (!rows[0].name.endsWith('_test')) {
       throw new Error(`refusing to truncate "${rows[0].name}"`);
     }
-    await db.execute(sql`truncate products restart identity`);
+    // List FK children explicitly (no CASCADE): a new table referencing
+    // products then fails loudly here instead of being wiped silently.
+    await db.execute(
+      sql`truncate products, product_embeddings restart identity`,
+    );
   });
 
   afterAll(async () => {

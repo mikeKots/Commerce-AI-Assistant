@@ -10,6 +10,7 @@ import { HealthModule } from './health/health.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { selectEmbeddingModel } from './embeddings/select-embedding-model.js';
+import { EmbeddingsModule } from './embeddings/embeddings.module.js';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { selectEmbeddingModel } from './embeddings/select-embedding-model.js';
     DatabaseModule,
     HealthModule,
     ProductsModule,
+    EmbeddingsModule,
   ],
   controllers: [AppController],
   providers: [
