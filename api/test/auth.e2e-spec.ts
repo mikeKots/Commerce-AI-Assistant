@@ -199,7 +199,9 @@ describe('API key auth (e2e)', () => {
       expect(row.hash).toBe(
         createHash('sha256').update(key).digest('base64url'),
       );
-      expect(JSON.stringify(row)).not.toContain(key.split('_')[2]); // secret part
+      // Whole secret: base64url may itself contain '_', so split('_') could
+      // yield a 1-char fragment that appears by chance (flaky).
+      expect(JSON.stringify(row)).not.toContain(key.slice(`cas_${id}_`.length));
       expect(key).toMatch(new RegExp(`^cas_${id}_.+`));
     });
 

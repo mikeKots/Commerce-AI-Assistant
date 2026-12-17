@@ -46,6 +46,7 @@ const QUERY_VECTORS: Record<string, number[]> = {
   blue: axis(0),
   zzz: axis(0),
   MB03: axis(5),
+  budget: spread(0),
 };
 
 interface CapturedQuery {
@@ -123,10 +124,11 @@ describe('ProductsService.search hybrid (e2e)', () => {
     name: string,
     vector?: number[],
     model = MODEL,
+    priceCents = 1000,
   ): Promise<number> {
     const [{ id }] = await db
       .insert(products)
-      .values({ sku, name, priceCents: 1000 })
+      .values({ sku, name, priceCents })
       .returning({ id: products.id });
     if (vector) {
       await db
@@ -228,6 +230,28 @@ describe('ProductsService.search hybrid (e2e)', () => {
     expect(rows).toHaveLength(45);
   });
 
+  describe('maxPriceCents (budget)', () => {
+    it('finds a cheap match even when every nearer vector is over budget', async () => {
+      // 60 expensive products all nearer to the query than the one cheap
+      // product: more than ef_search (50) rows to skip before reaching it.
+      for (let i = 1; i <= 60; i++) {
+        await addProduct(`EXP-${i}`, 'Thing', spread(i), MODEL, 100_000);
+      }
+      await addProduct('CHEAP', 'Thing', axis(DIMS - 1), MODEL, 900);
+
+      // Without iterative scan: the 50 nearest are all filtered out → [].
+      expect(skus(await service.search('budget', 5, 1000))).toEqual(['CHEAP']);
+    });
+
+    it('filters the full-text list too, inclusive of the limit', async () => {
+      await addProduct('MB03', 'Cheap MB03', undefined, MODEL, 1000);
+      await addProduct('MB03-X', 'Pricey MB03', undefined, MODEL, 1001);
+
+      expect(skus(await service.search('MB03', 10, 1000))).toEqual(['MB03']);
+      expect(await service.search('MB03', 10)).toHaveLength(2); // no budget
+    });
+  });
+
   it('embeds the search text as a Voyage "query", not a "document"', async () => {
     await service.search('zzz', 10);
 
@@ -308,6 +332,15 @@ describe('ProductsService.search without a provider (e2e)', () => {
 
     await expect(service.search('keep me warm', 10)).resolves.toEqual([]);
     expect(skus(await service.search('coat', 10))).toEqual(['COAT-1']);
+  });
+
+  it('applies maxPriceCents in the full-text-only path', async () => {
+    await db.insert(products).values([
+      { sku: 'COAT-1', name: 'Wool Coat', priceCents: 5000 },
+      { sku: 'COAT-2', name: 'Down Coat', priceCents: 20000 },
+    ]);
+
+    expect(skus(await service.search('coat', 10, 5000))).toEqual(['COAT-1']);
   });
 
   const skus = (rows: { sku: string }[]) => rows.map((r) => r.sku);

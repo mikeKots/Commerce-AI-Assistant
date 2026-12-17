@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
-import { asc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, lte, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DRIZZLE } from '../database/database.constants.js';
 import {
@@ -33,9 +33,15 @@ export class ProductsService {
     @Optional() private readonly models?: AiEmbeddingModels,
   ) {}
 
-  async search(q: string, limit: number): Promise<Product[]> {
+  // maxPriceCents: a hard budget filter in SQL, so the agent can't suggest
+  // products over budget however the model words its answer.
+  async search(
+    q: string,
+    limit: number,
+    maxPriceCents?: number,
+  ): Promise<Product[]> {
     const model = defaultModelId(this.models);
-    if (!this.ai || !model) return this.fullTextSearch(q, limit);
+    if (!this.ai || !model) return this.fullTextSearch(q, limit, maxPriceCents);
 
     let vector: number[];
     try {
@@ -48,9 +54,9 @@ export class ProductsService {
     } catch (err) {
       // Fail open: provider down / rate-limited → worse ranking, not an error.
       this.logger.warn(`Embedding failed, full-text fallback: ${String(err)}`);
-      return this.fullTextSearch(q, limit);
+      return this.fullTextSearch(q, limit, maxPriceCents);
     }
-    return this.hybridSearch(q, vector, model, limit);
+    return this.hybridSearch(q, vector, model, limit, maxPriceCents);
   }
 
   private async hybridSearch(
@@ -58,7 +64,12 @@ export class ProductsService {
     vector: number[],
     model: string,
     limit: number,
+    maxPriceCents?: number,
   ): Promise<Product[]> {
+    const withinBudget =
+      maxPriceCents === undefined
+        ? sql`true`
+        : sql`${products.priceCents} <= ${maxPriceCents}`;
     const tsq = sql`(websearch_to_tsquery('english', ${q})
                   || websearch_to_tsquery('simple', ${q}))`;
 
@@ -75,13 +86,20 @@ export class ProductsService {
       // HNSW returns at most ef_search rows (default 40) → LIMIT 50 would
       // silently give 40. SET LOCAL lasts only until this transaction ends.
       await tx.execute(sql.raw(`set local hnsw.ef_search = ${CANDIDATES}`));
+      // A filter applied after the index scan would drop the nearest
+      // ef_search rows when all are over budget, and return nothing even if
+      // cheaper matches exist further away. Iterative scan (pgvector 0.8+)
+      // keeps scanning until enough rows pass the filter.
+      if (maxPriceCents !== undefined) {
+        await tx.execute(sql`set local hnsw.iterative_scan = relaxed_order`);
+      }
 
       const { rows } = await tx.execute<{ id: number; score: number }>(sql`
         with fts as (
           select ${products.id} as id,
                  row_number() over (order by ts_rank(${products.search}, ${tsq}) desc, ${products.id}) as rank
           from ${products}
-          where ${products.search} @@ ${tsq}
+          where ${products.search} @@ ${tsq} and ${withinBudget}
           order by rank
           limit ${CANDIDATES}
         ),
@@ -92,7 +110,8 @@ export class ProductsService {
             select ${productEmbeddings.productId} as id,
                    ${productEmbeddings.embedding}::${vec} <=> ${qvec} as dist
             from ${productEmbeddings}
-            where ${productEmbeddings.model} = ${model}
+            join ${products} on ${products.id} = ${productEmbeddings.productId}
+            where ${productEmbeddings.model} = ${model} and ${withinBudget}
             order by dist
             limit ${CANDIDATES}
           ) nearest
@@ -120,7 +139,11 @@ export class ProductsService {
     return ids.flatMap((id) => byId.get(id) ?? []); // ?? []: product deleted in between
   }
 
-  private async fullTextSearch(q: string, limit: number): Promise<Product[]> {
+  private async fullTextSearch(
+    q: string,
+    limit: number,
+    maxPriceCents?: number,
+  ): Promise<Product[]> {
     // One user string → two tsqueries, OR-ed: simple matches codes, english matches words.
     // ${q} is sent as a bind parameter, never concatenated → no SQL injection.
     const query = sql`(websearch_to_tsquery('english', ${q})
@@ -129,7 +152,14 @@ export class ProductsService {
     return this.db
       .select(productColumns)
       .from(products)
-      .where(sql`${products.search} @@ ${query}`)
+      .where(
+        and(
+          sql`${products.search} @@ ${query}`,
+          maxPriceCents === undefined
+            ? undefined
+            : lte(products.priceCents, maxPriceCents),
+        ),
+      )
       .orderBy(
         sql`ts_rank(${products.search}, ${query}) desc`,
         asc(products.id), // tie-break: equal rank → stable order

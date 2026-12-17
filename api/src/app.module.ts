@@ -10,14 +10,31 @@ import { HealthModule } from './health/health.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { selectEmbeddingModel } from './embeddings/select-embedding-model.js';
+import { selectChatModel } from './agent/select-chat-model.js';
+import type { Env } from './config/env.schema.js';
 import { EmbeddingsModule } from './embeddings/embeddings.module.js';
 import { ReindexJobModule } from './embeddings/reindex-job.module.js';
+import { AgentModule } from './agent/agent.module.js';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthModule } from './auth/auth.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { ScheduleModule } from '@nestjs/schedule';
 import { LocksModule } from '@nestjs/locks';
 import { LockStoreModule } from './locks/lock-store.module.js';
+
+// Only the provider vars: both selectors ignore everything else.
+function aiEnv(config: ConfigService<Env, true>) {
+  const get = (k: keyof Env) =>
+    config.get(k, { infer: true }) as string | undefined;
+  return {
+    VOYAGE_API_KEY: get('VOYAGE_API_KEY'),
+    EMBEDDINGS_URL: get('EMBEDDINGS_URL'),
+    EMBEDDINGS_MODEL: get('EMBEDDINGS_MODEL'),
+    ANTHROPIC_API_KEY: get('ANTHROPIC_API_KEY'),
+    CHAT_URL: get('CHAT_URL'),
+    CHAT_MODEL: get('CHAT_MODEL'),
+  };
+}
 
 @Module({
   imports: [
@@ -27,28 +44,30 @@ import { LockStoreModule } from './locks/lock-store.module.js';
     AuthenticationModule.forRoot(),
     AuthModule,
     RateLimitModule, // must stay after AuthenticationModule.forRoot() (see rate-limit.module.ts)
+    // AiModule fails to start with no model at all, so it is registered only
+    // when at least one provider is configured; the rest of the app checks
+    // AiEmbeddingModels / AiModels with @Optional().
     ConditionalModule.registerWhen(
       AiModule.forRootAsync({
         isGlobal: true,
         inject: [ConfigService],
-        useFactory: (config: ConfigService) => {
-          const selected = selectEmbeddingModel({
-            VOYAGE_API_KEY: config.get('VOYAGE_API_KEY'),
-            EMBEDDINGS_URL: config.get('EMBEDDINGS_URL'),
-            EMBEDDINGS_MODEL: config.get('EMBEDDINGS_MODEL'),
-          });
-          // registerWhen below already checked this; guard keeps types honest.
-          if (!selected) throw new Error('No embedding provider configured');
+        useFactory: (config: ConfigService<Env, true>) => {
+          const env = aiEnv(config);
+          const embedding = selectEmbeddingModel(env);
+          const chat = selectChatModel(env);
           return {
             // retry: false → a search query fails fast and falls back to full-text.
             // Re-index can override per call: aiService.embedMany({ ..., retry: { attempts: 3 } }).
-            embeddingModels: {
-              default: { model: selected.model, retry: false },
-            },
+            ...(embedding && {
+              embeddingModels: {
+                default: { model: embedding.model, retry: false },
+              },
+            }),
+            ...(chat && { models: { default: chat } }),
           };
         },
       }),
-      (env) => selectEmbeddingModel(env) !== null,
+      (env) => !!(selectEmbeddingModel(env) || selectChatModel(env)),
     ),
     DatabaseModule,
     // Only here: forRoot() in two modules runs every job twice.
@@ -60,6 +79,7 @@ import { LockStoreModule } from './locks/lock-store.module.js';
     ProductsModule,
     EmbeddingsModule,
     ReindexJobModule,
+    AgentModule,
   ],
   controllers: [AppController],
   providers: [

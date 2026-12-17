@@ -5,12 +5,14 @@ import { Pool } from 'pg';
 
 // Runs once before all e2e tests (vitest globalSetup).
 export default async function setup() {
-  // e2e must never call a real embedding provider (network, cost, rate limits,
+  // e2e must never call a real embedding or chat provider (network, cost, rate limits,
   // flaky results), even if api/.env has one. Empty = unset for
   // selectEmbeddingModel, and Nest config won't overwrite existing keys.
   // Tests that need a model pass FakeEmbeddingModel explicitly.
   process.env.VOYAGE_API_KEY = '';
   process.env.EMBEDDINGS_URL = '';
+  process.env.ANTHROPIC_API_KEY = '';
+  process.env.CHAT_URL = '';
   // All e2e traffic comes from one IP; real limits would make suites flaky
   // as they grow. rate-limit.e2e-spec.ts sets its own low limits.
   process.env.RATE_LIMIT_PER_MINUTE = '100000';
