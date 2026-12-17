@@ -7,19 +7,19 @@ Magento is the first, with Shopify and WooCommerce planned.
 
 ## What it does today
 
-| Feature           | Status  | Notes                                                               |
-| ----------------- | ------- | ------------------------------------------------------------------- |
-| Products API      | ✅ done | CRUD, keyset pagination, DB-level constraints                       |
-| Full-text search  | ✅ done | PostgreSQL `tsvector`: exact SKUs and words                         |
-| Vector search     | ✅ done | pgvector + HNSW; Voyage AI or any OpenAI-compatible server (Ollama) |
-| Hybrid ranking    | ✅ done | Reciprocal Rank Fusion of both; falls back to full-text             |
-| API-key auth      | ✅ done | writes need a key, reads work without one                           |
-| Rate limiting     | ✅ done | per key or IP; stricter limit on search (paid embedding calls)      |
-| Automatic reindex | ✅ done | every 5 min on one instance (Postgres locks); CLI for manual runs   |
-| LLM agent         | 🔜 next | search as a tool                                                    |
-| MCP server        | 🔜      | the same service for MCP clients                                    |
-| Deploy            | 🔜      | Docker image, migrations as a release step                          |
-| Magento adapter   | 🔜      | first catalog source                                                |
+| Feature           | Status  | Notes                                                                 |
+| ----------------- | ------- | --------------------------------------------------------------------- |
+| Products API      | ✅ done | CRUD, keyset pagination, DB-level constraints                         |
+| Full-text search  | ✅ done | PostgreSQL `tsvector`: exact SKUs and words                           |
+| Vector search     | ✅ done | pgvector + HNSW; Voyage AI or any OpenAI-compatible server (Ollama)   |
+| Hybrid ranking    | ✅ done | Reciprocal Rank Fusion of both; falls back to full-text               |
+| API-key auth      | ✅ done | writes need a key, reads work without one                             |
+| Rate limiting     | ✅ done | per key or IP; stricter limit on search (paid embedding calls)        |
+| Automatic reindex | ✅ done | every 5 min on one instance (Postgres locks); CLI for manual runs     |
+| LLM agent         | 🧪 beta | SSE chat, search as a tool; Claude or Ollama; quality checked by eval |
+| MCP server        | 🔜 next | the same service for MCP clients                                      |
+| Deploy            | 🔜      | Docker image, migrations as a release step                            |
+| Magento adapter   | 🔜      | first catalog source                                                  |
 
 Why hybrid: vector search understands intent (`something warm for winter` →
 coats, sweaters) but misses exact codes; full-text finds `MB03` exactly but
@@ -61,7 +61,7 @@ Full setup, configuration, API reference and operations:
 ## Architecture
 
 ```
-            HTTP (now)    LLM agent (next)    MCP (next)
+            HTTP          LLM agent           MCP (next)
                  \              |              /
                   ProductsService.search()            ← one entry point
                    /                      \

@@ -44,17 +44,20 @@ curl localhost:3000/health
 Environment variables are validated at startup (`src/config/env.schema.ts`);
 the app refuses to start if one is invalid.
 
-| Variable                     | Required | Default            | Notes                                                                                         |
-| ---------------------------- | -------- | ------------------ | --------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`               | yes      | —                  | `postgres://user:pass@host:5432/db`                                                           |
-| `PORT`                       | no       | `3000`             |                                                                                               |
-| `NODE_ENV`                   | no       | `development`      | `development` \| `test` \| `production`                                                       |
-| `VOYAGE_API_KEY`             | no       | —                  | Voyage AI key → model `voyage-4` (1024 dims)                                                  |
-| `EMBEDDINGS_URL`             | no       | —                  | Any OpenAI-compatible `/v1` endpoint, e.g. Ollama                                             |
-| `EMBEDDINGS_MODEL`           | no       | `nomic-embed-text` | Model name for `EMBEDDINGS_URL`                                                               |
-| `RATE_LIMIT_PER_MINUTE`      | no       | `100`              | Requests per minute per client, all routes                                                    |
-| `PAID_RATE_LIMIT_PER_MINUTE` | no       | `20`               | Extra limit on routes that call a paid provider (search)                                      |
-| `REINDEX_CRON`               | no       | `*/5 * * * *`      | When to embed new/changed products (server time zone); empty = off. Invalid → app won't start |
+| Variable                     | Required | Default                         | Notes                                                                                                       |
+| ---------------------------- | -------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`               | yes      | —                               | `postgres://user:pass@host:5432/db`                                                                         |
+| `PORT`                       | no       | `3000`                          |                                                                                                             |
+| `NODE_ENV`                   | no       | `development`                   | `development` \| `test` \| `production`                                                                     |
+| `VOYAGE_API_KEY`             | no       | —                               | Voyage AI key → model `voyage-4` (1024 dims)                                                                |
+| `EMBEDDINGS_URL`             | no       | —                               | Any OpenAI-compatible `/v1` endpoint, e.g. Ollama                                                           |
+| `EMBEDDINGS_MODEL`           | no       | `nomic-embed-text`              | Model name for `EMBEDDINGS_URL`                                                                             |
+| `RATE_LIMIT_PER_MINUTE`      | no       | `100`                           | Requests per minute per client, all routes                                                                  |
+| `PAID_RATE_LIMIT_PER_MINUTE` | no       | `20`                            | Extra limit on routes that call a paid provider (search)                                                    |
+| `REINDEX_CRON`               | no       | `*/5 * * * *`                   | When to embed new/changed products (server time zone); empty = off. Invalid → app won't start               |
+| `ANTHROPIC_API_KEY`          | no       | —                               | Agent LLM: Claude (`claude-haiku-5-5`). An API key from console.anthropic.com, not a claude.ai subscription |
+| `CHAT_URL`                   | no       | —                               | Agent LLM: any OpenAI-compatible `/v1` endpoint, e.g. Ollama `http://localhost:11434/v1`                    |
+| `CHAT_MODEL`                 | no       | `claude-haiku-5-5` / `qwen3:8b` | Model for the provider above                                                                                |
 
 Embedding provider: `VOYAGE_API_KEY` wins if both are set; with neither, the
 app still runs and search is full-text only. Empty values count as unset.
@@ -157,10 +160,10 @@ true })` makes the key optional (product reads); `@Public()` skips auth
 Every client has a budget per minute, counted per API key when one is sent,
 otherwise per IP:
 
-| Limit     | Default | Applies to                                                                                    |
-| --------- | ------- | --------------------------------------------------------------------------------------------- |
-| `default` | 100/min | all routes together (one budget per client, not per route)                                    |
-| `paid`    | 20/min  | routes that call a paid provider: `GET /products/search` (each query = one embedding request) |
+| Limit     | Default | Applies to                                                                                                                 |
+| --------- | ------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `default` | 100/min | all routes together (one budget per client, not per route)                                                                 |
+| `paid`    | 20/min  | routes that call a paid provider: `GET /products/search` (one embedding per query), `POST /agent/chat` (up to 5 LLM calls) |
 
 Over the limit → `429` with a `Retry-After` header (`Retry-After-paid` for the
 paid limit). Responses carry `X-RateLimit-Limit` / `-Remaining` / `-Reset`
@@ -168,6 +171,47 @@ paid limit). Responses carry `X-RateLimit-Limit` / `-Remaining` / `-Reset`
 don't get `429`. A request with a bad key is rejected (`401`) before it is
 counted. New routes that call an LLM or embeddings: tag them
 `@PaidProviderCall()`.
+
+## Shopping agent
+
+`POST /agent/chat` streams an answer (Server-Sent Events, AI SDK UI message
+stream: works with `useChat` from `@ai-sdk/react`). The agent finds products
+with two read-only tools, `search_products` (same hybrid search as
+`/products/search`) and `get_product`, and may only recommend what they
+return.
+
+```bash
+curl -N localhost:3000/agent/chat -H 'content-type: application/json' \
+  -d '{"messages":[{"id":"1","role":"user","parts":[{"type":"text","text":"Do you have MB03?"}]}]}'
+```
+
+- Provider: `ANTHROPIC_API_KEY` wins, else `CHAT_URL`; with neither the
+  endpoint answers `503`. Local models run with reasoning off (qwen3: ~0.4 s
+  instead of ~30 s per step).
+- Limits: at most 5 model calls per request, 1024 output tokens, 20 messages
+  of up to 2000 characters; no `system` messages from the client. Counted
+  by the `paid` rate limit.
+- Budgets are enforced in SQL, not left to the model: `search_products`
+  takes `maxPriceCents` and filters both the full-text and the vector list
+  (pgvector iterative scan, so cheap matches behind expensive nearer ones are
+  still found).
+- Tools only read the catalog, so a prompt-injected product description can
+  mislead an answer but cannot change data.
+
+**Quality.** `npm run agent:eval` runs the real agent on 9 questions against
+the seed catalog and checks: it searched, every SKU and price in the answer
+came from a tool, the expected product is named, a stated budget is kept.
+Results on the seed catalog (2026-12-17, after the budget filter):
+
+| Model                                           | Passed                   | Seconds per answer | Typical failures                             |
+| ----------------------------------------------- | ------------------------ | ------------------ | -------------------------------------------- |
+| `qwen3:8b`, reasoning off                       | 8/9                      | 8–15               | Ukrainian question: wrong language / product |
+| `qwen3:8b`, reasoning on (before budget filter) | 7/9                      | 17–45              | ignored budgets; one invented price          |
+| `llama3.2` (3B)                                 | 5/9                      | 2–4                | invents prices                               |
+| Claude                                          | not run yet (no API key) |
+
+Local models are fine for development, not for shoppers: use Claude in
+production and re-run the eval when changing model or prompt.
 
 ## API
 
@@ -177,6 +221,7 @@ counted. New routes that call an LLM or embeddings: tag them
 | `GET`    | `/products`        | optional key | 200, one page    | 400 invalid `limit` / `after`, 401 bad key              |
 | `GET`    | `/products/search` | optional key | 200, ranked list | 400 empty or too long `q`, invalid `limit`, 401 bad key |
 | `GET`    | `/products/:id`    | optional key | 200              | 401 bad key, 404                                        |
+| `POST`   | `/agent/chat`      | optional key | 200, SSE stream  | 400 invalid messages, 401 bad key, 429, 503 agent off   |
 | `POST`   | `/products`        | key          | 201, the product | 400 invalid body, 401, 409 duplicate                    |
 | `PATCH`  | `/products/:id`    | key          | 200              | 400 empty or invalid body, 401, 404, 409                |
 | `DELETE` | `/products/:id`    | key          | 204              | 401, 404                                                |
@@ -198,6 +243,7 @@ the next one. Stable under concurrent inserts, fast on large tables.
 | `npm run db:generate -- --name <name>`    | new migration from schema changes      |
 | `npm run db:seed`                         | load demo products (not in production) |
 | `npm run embeddings:reindex`              | embed new/changed products             |
+| `npm run agent:eval`                      | score the agent on fixed questions     |
 | `npm run api-key:create -- <name> [days]` | issue an API key                       |
 | `npm run api-key:revoke -- <id>`          | revoke an API key                      |
 | `npm test` / `npm run test:e2e`           | unit / e2e tests                       |
