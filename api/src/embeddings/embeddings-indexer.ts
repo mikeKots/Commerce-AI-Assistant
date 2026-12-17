@@ -6,6 +6,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DRIZZLE } from '../database/database.constants.js';
 import { products } from '../products/products.schema.js';
 import { productEmbeddings } from './product-embeddings.schema.js';
+import { defaultModelId } from './default-model-id.js';
 
 // Rows per provider call + DB write: a crash mid-run keeps finished batches.
 const BATCH_SIZE = 128;
@@ -40,15 +41,11 @@ export class EmbeddingsIndexer {
   ) {}
 
   async reindex(): Promise<ReindexResult> {
-    if (!this.ai || !this.models?.has('default')) {
+    const model = defaultModelId(this.models);
+    if (!this.ai || !model) {
       this.logger.warn('No embedding provider configured: nothing to index');
       return { model: null, total: 0, embedded: 0, unchanged: 0 };
     }
-    // 'voyage-4' / 'nomic-embed-text': the value stored in product_embeddings.model.
-    const registered = this.models.get('default');
-    const model =
-      typeof registered === 'string' ? registered : registered.modelId;
-
     // Every product + its embedding hash FOR THIS MODEL (null when missing).
     const rows = await this.db
       .select({

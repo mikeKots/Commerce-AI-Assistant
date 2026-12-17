@@ -1,5 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { asc, eq, gt, sql } from 'drizzle-orm';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { asc, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DRIZZLE } from '../database/database.constants.js';
 import {
@@ -9,14 +9,118 @@ import {
   type NewProduct,
 } from './products.schema.js';
 import type { ListProductsQuery } from './products.schemas.js';
+import { AiEmbeddingModels, AiService } from '@nestjs/ai'; // value imports: DI tokens, NOT `import type`
+import { defaultModelId } from '../embeddings/default-model-id.js';
+import { productEmbeddings } from '../embeddings/product-embeddings.schema.js';
 
 export type Page<T> = { items: T[]; nextCursor: number | null };
+// RRF constant from the original paper (Cormack 2009). Bigger k = ranks
+// matter less, being in BOTH lists matters more. 60 is the common default.
+const RRF_K = 60;
+// How many top results each list (full-text, vector) gives to the merge.
+// Must be >= max `limit` (50 in searchProductsQuerySchema).
+const CANDIDATES = 50;
 
 @Injectable()
 export class ProductsService {
-  constructor(@Inject(DRIZZLE) private readonly db: NodePgDatabase) {}
+  private readonly logger = new Logger(ProductsService.name);
+
+  constructor(
+    @Inject(DRIZZLE) private readonly db: NodePgDatabase,
+    // Both undefined when no embedding provider is configured
+    // (AiModule not registered) → search is full-text only.
+    @Optional() private readonly ai?: AiService,
+    @Optional() private readonly models?: AiEmbeddingModels,
+  ) {}
 
   async search(q: string, limit: number): Promise<Product[]> {
+    const model = defaultModelId(this.models);
+    if (!this.ai || !model) return this.fullTextSearch(q, limit);
+
+    let vector: number[];
+    try {
+      const { embedding } = await this.ai.embed({
+        value: q,
+        // Voyage embeds queries differently from documents; others ignore it.
+        providerOptions: { voyage: { inputType: 'query' } },
+      });
+      vector = embedding;
+    } catch (err) {
+      // Fail open: provider down / rate-limited → worse ranking, not an error.
+      this.logger.warn(`Embedding failed, full-text fallback: ${String(err)}`);
+      return this.fullTextSearch(q, limit);
+    }
+    return this.hybridSearch(q, vector, model, limit);
+  }
+
+  private async hybridSearch(
+    q: string,
+    vector: number[],
+    model: string,
+    limit: number,
+  ): Promise<Product[]> {
+    const tsq = sql`(websearch_to_tsquery('english', ${q})
+                  || websearch_to_tsquery('simple', ${q}))`;
+
+    // Type modifier (768) can't be a bind parameter → sql.raw.
+    // Safe ONLY because it's checked to be a plain integer first.
+    const dims = vector.length;
+    if (!Number.isInteger(dims) || dims <= 0)
+      throw new Error(`bad dims ${dims}`);
+    const vec = sql.raw(`vector(${dims})`);
+    // pgvector accepts the text form '[0.1,0.2,…]', sent as a normal parameter.
+    const qvec = sql`${JSON.stringify(vector)}::${vec}`;
+
+    const ranked = await this.db.transaction(async (tx) => {
+      // HNSW returns at most ef_search rows (default 40) → LIMIT 50 would
+      // silently give 40. SET LOCAL lasts only until this transaction ends.
+      await tx.execute(sql.raw(`set local hnsw.ef_search = ${CANDIDATES}`));
+
+      const { rows } = await tx.execute<{ id: number; score: number }>(sql`
+        with fts as (
+          select ${products.id} as id,
+                 row_number() over (order by ts_rank(${products.search}, ${tsq}) desc, ${products.id}) as rank
+          from ${products}
+          where ${products.search} @@ ${tsq}
+          order by rank
+          limit ${CANDIDATES}
+        ),
+        vec as (
+          select id, row_number() over (order by dist, id) as rank
+          from (
+            -- Must match the partial index exactly: same cast + same WHERE model.
+            select ${productEmbeddings.productId} as id,
+                   ${productEmbeddings.embedding}::${vec} <=> ${qvec} as dist
+            from ${productEmbeddings}
+            where ${productEmbeddings.model} = ${model}
+            order by dist
+            limit ${CANDIDATES}
+          ) nearest
+        )
+        select coalesce(fts.id, vec.id) as id,
+               coalesce(1.0 / (${RRF_K} + fts.rank), 0)
+             + coalesce(1.0 / (${RRF_K} + vec.rank), 0) as score
+        from fts
+        full outer join vec on vec.id = fts.id
+        order by score desc, id
+        limit ${limit}
+      `);
+      return rows;
+    });
+
+    if (ranked.length === 0) return [];
+    const ids = ranked.map((r) => r.id);
+    const found = await this.db
+      .select(productColumns)
+      .from(products)
+      .where(inArray(products.id, ids));
+
+    // IN (...) returns rows in any order → restore RRF order.
+    const byId = new Map(found.map((p) => [p.id, p]));
+    return ids.flatMap((id) => byId.get(id) ?? []); // ?? []: product deleted in between
+  }
+
+  private async fullTextSearch(q: string, limit: number): Promise<Product[]> {
     // One user string → two tsqueries, OR-ed: simple matches codes, english matches words.
     // ${q} is sent as a bind parameter, never concatenated → no SQL injection.
     const query = sql`(websearch_to_tsquery('english', ${q})
