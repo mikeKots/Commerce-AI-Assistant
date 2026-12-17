@@ -13,13 +13,16 @@ import { selectEmbeddingModel } from './embeddings/select-embedding-model.js';
 import { EmbeddingsModule } from './embeddings/embeddings.module.js';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthModule } from './auth/auth.module.js';
+import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validationSchema: envSchema }),
-    // Global guard: EVERY route needs a key unless marked @Public().
+    // Global guard: EVERY route needs a key unless marked @Public() (no auth)
+    // or @Authenticate({ optional: true }) (key checked only if sent).
     AuthenticationModule.forRoot(),
     AuthModule,
+    RateLimitModule, // must stay after AuthenticationModule.forRoot() (see rate-limit.module.ts)
     ConditionalModule.registerWhen(
       AiModule.forRootAsync({
         isGlobal: true,

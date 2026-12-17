@@ -11,6 +11,10 @@ export default async function setup() {
   // Tests that need a model pass FakeEmbeddingModel explicitly.
   process.env.VOYAGE_API_KEY = '';
   process.env.EMBEDDINGS_URL = '';
+  // All e2e traffic comes from one IP; real limits would make suites flaky
+  // as they grow. rate-limit.e2e-spec.ts sets its own low limits.
+  process.env.RATE_LIMIT_PER_MINUTE = '100000';
+  process.env.PAID_RATE_LIMIT_PER_MINUTE = '100000';
   // CI passes DATABASE_URL directly; locally it comes from .env.test.
   if (!process.env.DATABASE_URL && existsSync('.env.test')) {
     process.loadEnvFile('.env.test');
