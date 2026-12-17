@@ -1,0 +1,314 @@
+import { Test } from '@nestjs/testing';
+import type { TestingModule } from '@nestjs/testing';
+import { Logger } from '@nestjs/common';
+import { AiModule } from '@nestjs/ai';
+import { FakeEmbeddingModel } from '@nestjs/ai/testing';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { Pool } from 'pg';
+import { envSchema } from '../src/config/env.schema.js';
+import { DRIZZLE, PG_POOL } from '../src/database/database.constants.js';
+import { DatabaseModule } from '../src/database/database.module.js';
+import { productEmbeddings } from '../src/embeddings/product-embeddings.schema.js';
+import { products } from '../src/products/products.schema.js';
+import { ProductsModule } from '../src/products/products.module.js';
+import { ProductsService } from '../src/products/products.service.js';
+
+// Real model id + size: rows go through the real partial HNSW index cast.
+const MODEL = 'nomic-embed-text';
+const DIMS = 768;
+
+// Unit vector along axis `i`, optionally tilted toward axis `j`.
+// Lets a test say exactly which product is nearest to the query.
+function axis(i: number, j?: number, tilt = 0): number[] {
+  const v = Array.from({ length: DIMS }, () => 0);
+  v[i] = 1;
+  if (j !== undefined) v[j] = tilt;
+  return v;
+}
+
+// Deterministic pseudo-random positive vector (LCG). Realistic spread for
+// HNSW: near-identical vectors (axis + tiny tilt) build a graph where some
+// nodes are unreachable, so a scan returns fewer rows whatever ef_search is.
+function spread(seed: number): number[] {
+  let x = seed + 1;
+  return Array.from({ length: DIMS }, () => {
+    x = (x * 1103515245 + 12345) % 2 ** 31;
+    return x / 2 ** 31 + 0.01;
+  });
+}
+
+// Query text → vector the fake provider returns. 'boom' = provider error.
+const QUERY_VECTORS: Record<string, number[]> = {
+  'keep me warm': axis(0),
+  blue: axis(0),
+  zzz: axis(0),
+  MB03: axis(5),
+};
+
+interface CapturedQuery {
+  query: string;
+  params: unknown[];
+}
+
+// Builds the products stack like AppModule, with a fake embedding model.
+// The pool disables seq scans / sorts: with a handful of rows the planner
+// rightly prefers a plain sort over HNSW, but production has thousands of
+// rows. This makes every test run the HNSW path that production runs
+// (so ef_search matters), and lets EXPLAIN prove the index is usable.
+async function createModule(opts: {
+  fake?: FakeEmbeddingModel;
+  captured?: CapturedQuery[];
+}) {
+  return Test.createTestingModule({
+    imports: [
+      ConfigModule.forRoot({ isGlobal: true, validationSchema: envSchema }),
+      DatabaseModule,
+      ...(opts.fake
+        ? [
+            AiModule.forRoot({
+              isGlobal: true,
+              embeddingModels: { default: { model: opts.fake, retry: false } },
+            }),
+          ]
+        : []),
+      ProductsModule,
+    ],
+  })
+    .overrideProvider(PG_POOL)
+    .useFactory({
+      inject: [ConfigService],
+      factory: (config: ConfigService) =>
+        new Pool({
+          connectionString: config.get<string>('DATABASE_URL'),
+          options:
+            '-c enable_seqscan=off -c enable_bitmapscan=off -c enable_sort=off',
+        }),
+    })
+    .overrideProvider(DRIZZLE)
+    .useFactory({
+      inject: [PG_POOL],
+      factory: (pool: Pool) =>
+        drizzle({
+          client: pool,
+          logger: {
+            logQuery: (query, params) => opts.captured?.push({ query, params }),
+          },
+        }),
+    })
+    .compile();
+}
+
+async function resetDb(db: NodePgDatabase) {
+  const { rows } = await db.execute<{ name: string }>(
+    sql`select current_database() as name`,
+  );
+  if (!rows[0].name.endsWith('_test')) {
+    throw new Error(`refusing to truncate "${rows[0].name}"`);
+  }
+  await db.execute(sql`truncate products, product_embeddings restart identity`);
+}
+
+describe('ProductsService.search hybrid (e2e)', () => {
+  let moduleRef: TestingModule;
+  let db: NodePgDatabase;
+  let service: ProductsService;
+  let fake: FakeEmbeddingModel;
+  const captured: CapturedQuery[] = [];
+
+  async function addProduct(
+    sku: string,
+    name: string,
+    vector?: number[],
+    model = MODEL,
+  ): Promise<number> {
+    const [{ id }] = await db
+      .insert(products)
+      .values({ sku, name, priceCents: 1000 })
+      .returning({ id: products.id });
+    if (vector) {
+      await db
+        .insert(productEmbeddings)
+        .values({ productId: id, model, contentHash: 'x', embedding: vector });
+    }
+    return id;
+  }
+
+  const skus = (rows: { sku: string }[]) => rows.map((r) => r.sku);
+
+  beforeAll(async () => {
+    fake = new FakeEmbeddingModel(
+      (call) => {
+        const q = call.values[0];
+        if (q === 'boom') return new Error('provider down');
+        const vector = QUERY_VECTORS[q];
+        if (!vector) throw new Error(`test: no vector for "${q}"`);
+        return { embeddings: [vector] };
+      },
+      { provider: 'fake.embedding', modelId: MODEL },
+    );
+    moduleRef = await createModule({ fake, captured });
+    db = moduleRef.get(DRIZZLE);
+    service = moduleRef.get(ProductsService);
+  });
+
+  afterAll(async () => {
+    await moduleRef.close();
+  });
+
+  beforeEach(async () => {
+    await resetDb(db);
+    fake.calls.length = 0;
+    captured.length = 0;
+  });
+
+  it('finds by meaning when full-text has no match', async () => {
+    await addProduct('PAN-1', 'Steel Pan', axis(1));
+    await addProduct('COAT-1', 'Wool Coat', axis(0, 1, 0.1));
+
+    const rows = await service.search('keep me warm', 10);
+
+    // No word overlap → only the vector list; nearest to the query first.
+    expect(skus(rows)).toEqual(['COAT-1', 'PAN-1']);
+  });
+
+  it('finds an exact SKU that has no embedding (full-text only list)', async () => {
+    await addProduct('COAT-1', 'Wool Coat', axis(0));
+    await addProduct('MB03', 'Leather Briefcase'); // never indexed
+
+    const rows = await service.search('MB03', 10);
+
+    // full outer join: a row present in only one list still comes back.
+    // COAT-1 is vec #1, MB03 is fts #1: both score 1/61 → tie → lower id first.
+    expect(skus(rows)).toEqual(['COAT-1', 'MB03']);
+  });
+
+  it('ranks a product found by both lists above products found by one', async () => {
+    // Ids decide the order of `IN (...)`: the winner gets a later id, so a
+    // missing "restore RRF order" step would put RED-1 first.
+    await addProduct('RED-1', 'Red Kettle', axis(0)); //          vec #1
+    await addProduct('BLUE-1', 'Blue Kettle', axis(0, 1, 0.5)); // vec #2 + fts #1
+    await addProduct('BLUE-2', 'Blue Cup'); //                     fts #2
+
+    const rows = await service.search('blue', 10);
+
+    // BLUE-1: 1/61 + 1/62 > RED-1: 1/61 > BLUE-2: 1/62
+    expect(skus(rows)).toEqual(['BLUE-1', 'RED-1', 'BLUE-2']);
+  });
+
+  it('only compares against vectors of the configured model', async () => {
+    await addProduct('NOMIC-1', 'Steel Pan', axis(0));
+    // Same product space, other model and size: must be invisible here
+    // (without the WHERE the 1024 → 768 cast would also throw).
+    await addProduct('VOYAGE-1', 'Iron Pot', Array(1024).fill(1), 'voyage-4');
+
+    const rows = await service.search('zzz', 10);
+
+    expect(skus(rows)).toEqual(['NOMIC-1']);
+  });
+
+  it('orders equal vector distances by id and respects limit', async () => {
+    for (const sku of ['A', 'B', 'C']) await addProduct(sku, 'Thing', axis(0));
+
+    const rows = await service.search('zzz', 2);
+
+    expect(skus(rows)).toEqual(['A', 'B']);
+  });
+
+  it('returns all vector candidates even past the HNSW default ef_search (40)', async () => {
+    for (let i = 0; i < 45; i++) {
+      await addProduct(`P-${i}`, 'Thing', spread(i));
+    }
+
+    const rows = await service.search('zzz', 50);
+
+    // Without SET LOCAL hnsw.ef_search the index scan stops at 40 rows.
+    expect(rows).toHaveLength(45);
+  });
+
+  it('embeds the search text as a Voyage "query", not a "document"', async () => {
+    await service.search('zzz', 10);
+
+    expect(fake.calls).toHaveLength(1);
+    expect(fake.lastCall?.values).toEqual(['zzz']);
+    expect(fake.lastCall?.options.providerOptions).toEqual({
+      voyage: { inputType: 'query' },
+    });
+  });
+
+  it('uses the partial HNSW index for the vector list', async () => {
+    await addProduct('NOMIC-1', 'Steel Pan', axis(0));
+    await service.search('zzz', 10);
+
+    const hybrid = captured.find((c) => c.query.includes('with fts as'));
+    expect(hybrid).toBeDefined();
+
+    // Same pool → same planner settings (seq scan / sort off) as the search.
+    const pool = moduleRef.get<Pool>(PG_POOL, { strict: false });
+    const { rows } = await pool.query<{ 'QUERY PLAN': unknown }>(
+      `explain (format json) ${hybrid!.query}`,
+      hybrid!.params,
+    );
+    // A changed cast or WHERE no longer matches the index expression/predicate.
+    expect(JSON.stringify(rows[0]['QUERY PLAN'])).toContain(
+      'product_embeddings_nomic_embed_text_hnsw',
+    );
+  });
+
+  it('falls back to full-text when the provider fails, and warns', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn');
+    try {
+      await addProduct('BOOM-1', 'Boom Box', axis(0));
+      await addProduct('PAN-1', 'Steel Pan', axis(0)); // vector-only: must be absent
+
+      const rows = await service.search('boom', 10);
+
+      expect(skus(rows)).toEqual(['BOOM-1']);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('full-text fallback'),
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
+describe('ProductsService.search without a provider (e2e)', () => {
+  let moduleRef: TestingModule;
+  let db: NodePgDatabase;
+  let service: ProductsService;
+
+  beforeAll(async () => {
+    moduleRef = await createModule({});
+    db = moduleRef.get(DRIZZLE);
+    service = moduleRef.get(ProductsService);
+  });
+
+  afterAll(async () => {
+    await moduleRef.close();
+  });
+
+  beforeEach(async () => {
+    await resetDb(db);
+  });
+
+  it('uses full-text only and ignores stored vectors', async () => {
+    const [coat] = await db
+      .insert(products)
+      .values({ sku: 'COAT-1', name: 'Wool Coat', priceCents: 1000 })
+      .returning({ id: products.id });
+    await db.insert(productEmbeddings).values({
+      productId: coat.id,
+      model: MODEL,
+      contentHash: 'x',
+      embedding: axis(0),
+    });
+
+    await expect(service.search('keep me warm', 10)).resolves.toEqual([]);
+    expect(skus(await service.search('coat', 10))).toEqual(['COAT-1']);
+  });
+
+  const skus = (rows: { sku: string }[]) => rows.map((r) => r.sku);
+});
