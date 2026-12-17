@@ -24,7 +24,9 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "nest build && node dist/database/seed/seed.js",
-    "embeddings:reindex": "nest build && node dist/embeddings/reindex.js"
+    "embeddings:reindex": "nest build && node dist/embeddings/reindex.js",
+    "api-key:create": "nest build && node dist/auth/api-key.cli.js create",
+    "api-key:revoke": "nest build && node dist/auth/api-key.cli.js revoke"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.106",

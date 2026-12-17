@@ -11,10 +11,15 @@ import { ProductsModule } from './products/products.module.js';
 import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { selectEmbeddingModel } from './embeddings/select-embedding-model.js';
 import { EmbeddingsModule } from './embeddings/embeddings.module.js';
+import { AuthenticationModule } from '@nestjs/authentication';
+import { AuthModule } from './auth/auth.module.js';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validationSchema: envSchema }),
+    // Global guard: EVERY route needs a key unless marked @Public().
+    AuthenticationModule.forRoot(),
+    AuthModule,
     ConditionalModule.registerWhen(
       AiModule.forRootAsync({
         isGlobal: true,
