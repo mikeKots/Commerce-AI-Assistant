@@ -11,9 +11,13 @@ import { ProductsModule } from './products/products.module.js';
 import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { selectEmbeddingModel } from './embeddings/select-embedding-model.js';
 import { EmbeddingsModule } from './embeddings/embeddings.module.js';
+import { ReindexJobModule } from './embeddings/reindex-job.module.js';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthModule } from './auth/auth.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
+import { ScheduleModule } from '@nestjs/schedule';
+import { LocksModule } from '@nestjs/locks';
+import { LockStoreModule } from './locks/lock-store.module.js';
 
 @Module({
   imports: [
@@ -47,9 +51,15 @@ import { RateLimitModule } from './rate-limit/rate-limit.module.js';
       (env) => selectEmbeddingModel(env) !== null,
     ),
     DatabaseModule,
+    // Only here: forRoot() in two modules runs every job twice.
+    ScheduleModule.forRoot(),
+    // Locks shared by all instances via Postgres (LockStoreModule).
+    LocksModule.forRoot(),
+    LockStoreModule,
     HealthModule,
     ProductsModule,
     EmbeddingsModule,
+    ReindexJobModule,
   ],
   controllers: [AppController],
   providers: [

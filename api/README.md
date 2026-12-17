@@ -44,16 +44,17 @@ curl localhost:3000/health
 Environment variables are validated at startup (`src/config/env.schema.ts`);
 the app refuses to start if one is invalid.
 
-| Variable                     | Required | Default            | Notes                                                    |
-| ---------------------------- | -------- | ------------------ | -------------------------------------------------------- |
-| `DATABASE_URL`               | yes      | —                  | `postgres://user:pass@host:5432/db`                      |
-| `PORT`                       | no       | `3000`             |                                                          |
-| `NODE_ENV`                   | no       | `development`      | `development` \| `test` \| `production`                  |
-| `VOYAGE_API_KEY`             | no       | —                  | Voyage AI key → model `voyage-4` (1024 dims)             |
-| `EMBEDDINGS_URL`             | no       | —                  | Any OpenAI-compatible `/v1` endpoint, e.g. Ollama        |
-| `EMBEDDINGS_MODEL`           | no       | `nomic-embed-text` | Model name for `EMBEDDINGS_URL`                          |
-| `RATE_LIMIT_PER_MINUTE`      | no       | `100`              | Requests per minute per client, all routes               |
-| `PAID_RATE_LIMIT_PER_MINUTE` | no       | `20`               | Extra limit on routes that call a paid provider (search) |
+| Variable                     | Required | Default            | Notes                                                                                         |
+| ---------------------------- | -------- | ------------------ | --------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`               | yes      | —                  | `postgres://user:pass@host:5432/db`                                                           |
+| `PORT`                       | no       | `3000`             |                                                                                               |
+| `NODE_ENV`                   | no       | `development`      | `development` \| `test` \| `production`                                                       |
+| `VOYAGE_API_KEY`             | no       | —                  | Voyage AI key → model `voyage-4` (1024 dims)                                                  |
+| `EMBEDDINGS_URL`             | no       | —                  | Any OpenAI-compatible `/v1` endpoint, e.g. Ollama                                             |
+| `EMBEDDINGS_MODEL`           | no       | `nomic-embed-text` | Model name for `EMBEDDINGS_URL`                                                               |
+| `RATE_LIMIT_PER_MINUTE`      | no       | `100`              | Requests per minute per client, all routes                                                    |
+| `PAID_RATE_LIMIT_PER_MINUTE` | no       | `20`               | Extra limit on routes that call a paid provider (search)                                      |
+| `REINDEX_CRON`               | no       | `*/5 * * * *`      | When to embed new/changed products (server time zone); empty = off. Invalid → app won't start |
 
 Embedding provider: `VOYAGE_API_KEY` wins if both are set; with neither, the
 app still runs and search is full-text only. Empty values count as unset.
@@ -99,8 +100,14 @@ npm run embeddings:reindex   # embeds new/changed products only
 ```
 
 - Reindex is incremental: a product is re-embedded only when its name or
-  description changed. **It does not run automatically yet**: run it after
-  importing or editing products, or new products are found by full-text only.
+  description changed, so a run with no changes calls no provider.
+- It runs automatically on `REINDEX_CRON` (every 5 minutes by default),
+  whatever wrote the products (API, import, SQL). Until then a new product is
+  found by full-text only.
+- With several instances, only one runs the schedule; if it dies, another
+  takes over within ~30 s. A run is never started while another is going,
+  scheduled or from the CLI (the CLI then exits with code 1). Locks live in
+  the `locks` table (`@nestjs/locks` with a Postgres store), no Redis needed.
 - Vectors are stored per model (`product_embeddings.model`). Switching
   provider needs a reindex; old vectors stay and are ignored.
 - `voyage-4` and `nomic-embed-text` have HNSW indexes. Another model works,
@@ -258,4 +265,8 @@ The app closes connections on `SIGTERM` (shutdown hooks are enabled).
 > - Behind a reverse proxy, anonymous clients are counted by the proxy's IP
 >   (all share one budget) until Express `trust proxy` is set for that proxy.
 >   Clients with an API key are not affected.
-> - Embeddings are refreshed only by `npm run embeddings:reindex`.
+> - Each reindex run reads every product to compare hashes: fine for
+>   thousands, slow for hundreds of thousands (fix: an `updated_at`
+>   watermark, planned with catalog sync).
+> - A missed tick (all instances down) is not caught up; the next tick
+>   embeds everything changed since.

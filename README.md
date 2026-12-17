@@ -15,8 +15,8 @@ Magento is the first, with Shopify and WooCommerce planned.
 | Hybrid ranking    | ✅ done | Reciprocal Rank Fusion of both; falls back to full-text             |
 | API-key auth      | ✅ done | writes need a key, reads work without one                           |
 | Rate limiting     | ✅ done | per key or IP; stricter limit on search (paid embedding calls)      |
-| Automatic reindex | 🔜 next | embeddings are refreshed by a command for now                       |
-| LLM agent         | 🔜      | search as a tool                                                    |
+| Automatic reindex | ✅ done | every 5 min on one instance (Postgres locks); CLI for manual runs   |
+| LLM agent         | 🔜 next | search as a tool                                                    |
 | MCP server        | 🔜      | the same service for MCP clients                                    |
 | Deploy            | 🔜      | Docker image, migrations as a release step                          |
 | Magento adapter   | 🔜      | first catalog source                                                |

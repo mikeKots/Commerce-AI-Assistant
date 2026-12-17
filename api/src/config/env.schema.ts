@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { validateCronExpression } from 'cron';
 
 export const envSchema = z.object({
   NODE_ENV: z
@@ -13,5 +14,14 @@ export const envSchema = z.object({
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(100),
   // Stricter limit for routes that call a paid AI provider (search embeds every query).
   PAID_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(20),
+  // When to embed new/changed products (cron, server time zone). Empty = off
+  // (CLI-only). A typo fails startup instead of silently never running.
+  REINDEX_CRON: z
+    .string()
+    .trim()
+    .default('*/5 * * * *')
+    .refine((v) => v === '' || validateCronExpression(v).valid, {
+      message: 'must be a cron expression, e.g. "*/5 * * * *", or empty',
+    }),
 });
 export type Env = z.infer<typeof envSchema>;
