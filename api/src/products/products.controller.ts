@@ -25,6 +25,7 @@ import {
   type SearchProductsQuery,
 } from './products.schemas.js';
 import { PG_ERROR, violatedConstraint } from '../database/pg-errors.js';
+import { Public } from '@nestjs/authentication';
 
 // Known unique constraints → client-facing message; anything else stays a 409.
 function conflict(constraint: string, body: Partial<CreateProduct>) {
@@ -38,6 +39,7 @@ function conflict(constraint: string, body: Partial<CreateProduct>) {
 export class ProductsController {
   constructor(private readonly products: ProductsService) {}
 
+  @Public()
   @Get()
   list(@Query({ schema: listProductsQuerySchema }) query: ListProductsQuery) {
     return this.products.list(query);
@@ -46,6 +48,7 @@ export class ProductsController {
   // MUST be declared before ':id': Nest matches routes in declaration order,
   // and GET /products/search would otherwise hit ':id' → zod rejects
   // "search" as a number → 400.
+  @Public()
   @Get('search')
   search(
     @Query({ schema: searchProductsQuerySchema }) query: SearchProductsQuery,
@@ -64,6 +67,7 @@ export class ProductsController {
     }
   }
 
+  @Public()
   @Get(':id')
   async findOne(@Param('id', { schema: idParamSchema }) id: number) {
     const product = await this.products.findById(id);

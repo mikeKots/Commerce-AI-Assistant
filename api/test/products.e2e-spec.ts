@@ -8,6 +8,7 @@ import { AppModule } from '../src/app.module.js';
 import { DRIZZLE } from '../src/database/database.constants.js';
 import { products } from '../src/products/products.schema.js';
 import { PG_ERROR, violatedConstraint } from '../src/database/pg-errors.js';
+import { ApiKeysService } from '../src/auth/api-keys.service.js';
 
 // Shape of a product as it arrives over HTTP (dates are JSON strings).
 type ProductJson = {
@@ -33,6 +34,7 @@ async function catchErr(p: Promise<unknown>): Promise<unknown> {
 describe('Products (e2e)', () => {
   let app: INestApplication<App>;
   let db: NodePgDatabase;
+  let auth: Record<string, string>;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -55,8 +57,11 @@ describe('Products (e2e)', () => {
     // List FK children explicitly (no CASCADE): a new table referencing
     // products then fails loudly here instead of being wiped silently.
     await db.execute(
-      sql`truncate products, product_embeddings restart identity`,
+      sql`truncate products, product_embeddings, api_keys restart identity`,
     );
+    // Writes need a key (global guard); reads stay public.
+    const { key } = await app.get(ApiKeysService).create('e2e');
+    auth = { Authorization: `Bearer ${key}` };
   });
 
   afterAll(async () => {
@@ -70,6 +75,7 @@ describe('Products (e2e)', () => {
   ): Promise<ProductJson> {
     const res = await request(app.getHttpServer())
       .post('/products')
+      .set(auth)
       .send({ sku, name: `Name ${sku}`, priceCents: 100, ...extra })
       .expect(201);
     return res.body as ProductJson;
@@ -144,6 +150,7 @@ describe('Products (e2e)', () => {
 
       const res = await request(app.getHttpServer())
         .post('/products')
+        .set(auth)
         .send({ sku: 'shoes', name: 'Other', priceCents: 10000 })
         .expect(409);
 
@@ -241,6 +248,7 @@ describe('Products (e2e)', () => {
 
     const patched = await request(server)
       .patch(`/products/${created.id}`)
+      .set(auth)
       .send({ priceCents: 2500 })
       .expect(200);
     const updated = patched.body as ProductJson;
@@ -253,8 +261,14 @@ describe('Products (e2e)', () => {
       new Date(created.updatedAt).getTime(),
     );
 
-    await request(server).delete(`/products/${created.id}`).expect(204);
+    await request(server)
+      .delete(`/products/${created.id}`)
+      .set(auth)
+      .expect(204);
     await request(server).get(`/products/${created.id}`).expect(404);
-    await request(server).delete(`/products/${created.id}`).expect(404);
+    await request(server)
+      .delete(`/products/${created.id}`)
+      .set(auth)
+      .expect(404);
   });
 });

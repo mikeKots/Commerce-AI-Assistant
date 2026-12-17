@@ -1,9 +1,93 @@
 # Commerce AI Assistant
 
 Platform-agnostic AI shopping assistant for e-commerce catalogs: a NestJS API
-with hybrid product search (pgvector + full-text), an LLM agent and an MCP
-server. Commerce platforms plug in as catalog adapters; Magento is the first,
-with Shopify and WooCommerce planned.
+with hybrid product search (pgvector + full-text), and, on the roadmap, an
+LLM agent and an MCP server. Commerce platforms plug in as catalog adapters;
+Magento is the first, with Shopify and WooCommerce planned.
+
+## What it does today
+
+| Feature           | Status  | Notes                                                              |
+| ----------------- | ------- | ------------------------------------------------------------------ |
+| Products API      | ✅ done | CRUD, keyset pagination, DB-level constraints                      |
+| Full-text search  | ✅ done | PostgreSQL `tsvector`: exact SKUs and words                        |
+| Vector search     | ✅ done | pgvector + HNSW; Voyage AI or any OpenAI-compatible server (Ollama) |
+| Hybrid ranking    | ✅ done | Reciprocal Rank Fusion of both; falls back to full-text            |
+| API-key auth      | ✅ done | writes need a key, reads are public                                |
+| Rate limiting     | 🔜 next | protects paid embedding calls                                      |
+| Automatic reindex | 🔜      | embeddings are refreshed by a command for now                      |
+| LLM agent         | 🔜      | search as a tool                                                   |
+| MCP server        | 🔜      | the same service for MCP clients                                   |
+| Deploy            | 🔜      | Docker image, migrations as a release step                         |
+| Magento adapter   | 🔜      | first catalog source                                               |
+
+Why hybrid: vector search understands intent (`something warm for winter` →
+coats, sweaters) but misses exact codes; full-text finds `MB03` exactly but
+not meaning. Ranking both and merging them gets both right.
+
+## Try it in 5 minutes
+
+Needs Node.js 26 and Docker.
+
+```bash
+docker compose up -d db
+cd api
+npm ci && cp .env.example .env
+npm run db:migrate && npm run db:seed
+npm run start:dev
+```
+
+```bash
+curl 'localhost:3000/products/search?q=MB03'
+```
+
+That is full-text only. For meaning-based search, stop the server (Ctrl+C)
+and add a free local model:
+
+```bash
+ollama pull nomic-embed-text
+echo 'EMBEDDINGS_URL=http://localhost:11434/v1' >> .env
+npm run embeddings:reindex
+npm run start:dev
+
+curl 'localhost:3000/products/search?q=something%20warm%20for%20winter'
+```
+
+To create products, issue an API key: `npm run api-key:create -- my-script`.
+
+Full setup, configuration, API reference and operations:
+[`api/README.md`](api/README.md).
+
+## Architecture
+
+```
+            HTTP (now)    LLM agent (next)    MCP (next)
+                 \              |              /
+                  ProductsService.search()            ← one entry point
+                   /                      \
+        full-text (tsvector)        vector (pgvector HNSW)
+                   \                      /
+                    RRF merge in one SQL query
+                              |
+                   PostgreSQL 17 + pgvector
+                              ^
+               catalog adapters (Magento first)       ← import, later
+```
+
+- **Core stays platform-agnostic.** Products, search, embeddings, agent and
+  MCP never import platform code; each platform is an import adapter.
+- **One service, three front doors.** HTTP, the agent and MCP call the same
+  services, which return data or `null`, never HTTP errors.
+- **Pluggable embeddings.** No provider → full-text only; provider down →
+  full-text for that query. Search never breaks because an AI service did.
+
+## Repository
+
+- `api/` — the NestJS application ([README](api/README.md))
+- `docker-compose.yml` — PostgreSQL 17 + pgvector
+- `.github/workflows/ci.yml` — CI: format, lint, build, unit, migrations +
+  drift check, e2e
+- `.claude/` — Claude Code tooling for contributors (below)
 
 ## Contributing with Claude Code
 
@@ -20,3 +104,7 @@ Requirements:
 - Hooks run only after you accept the workspace trust dialog for this folder.
   Non-interactive `claude -p` sessions do not count as accepting it, so the
   `test-writer` agent's spec-only guard is not active there.
+
+## License
+
+[MIT](LICENSE)

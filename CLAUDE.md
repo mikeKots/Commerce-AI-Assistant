@@ -23,6 +23,10 @@ platform-specific code.
 
   - `main` is protected: branch → PR → CI must pass. Never commit or push to `main`.
   - Branch names: `feat/…`, `test/…`, `chore/…`, `ci/…`.
+  - Every feature/behaviour change updates the docs in the same PR:
+    root `README.md` (feature status table, quick start) and `api/README.md`
+    (config, commands, API table, known limitations). Docs that lag the code
+    mislead whoever installs it.
   - Before saying work is done, run in `api/` the same steps as CI:
     `npm run format:check && npm run lint && npm run build && npm test`.
   - The human commits and pushes; you propose commit messages
