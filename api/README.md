@@ -44,14 +44,16 @@ curl localhost:3000/health
 Environment variables are validated at startup (`src/config/env.schema.ts`);
 the app refuses to start if one is invalid.
 
-| Variable           | Required | Default            | Notes                                             |
-| ------------------ | -------- | ------------------ | ------------------------------------------------- |
-| `DATABASE_URL`     | yes      | —                  | `postgres://user:pass@host:5432/db`               |
-| `PORT`             | no       | `3000`             |                                                   |
-| `NODE_ENV`         | no       | `development`      | `development` \| `test` \| `production`           |
-| `VOYAGE_API_KEY`   | no       | —                  | Voyage AI key → model `voyage-4` (1024 dims)      |
-| `EMBEDDINGS_URL`   | no       | —                  | Any OpenAI-compatible `/v1` endpoint, e.g. Ollama |
-| `EMBEDDINGS_MODEL` | no       | `nomic-embed-text` | Model name for `EMBEDDINGS_URL`                   |
+| Variable                     | Required | Default            | Notes                                                    |
+| ---------------------------- | -------- | ------------------ | -------------------------------------------------------- |
+| `DATABASE_URL`               | yes      | —                  | `postgres://user:pass@host:5432/db`                      |
+| `PORT`                       | no       | `3000`             |                                                          |
+| `NODE_ENV`                   | no       | `development`      | `development` \| `test` \| `production`                  |
+| `VOYAGE_API_KEY`             | no       | —                  | Voyage AI key → model `voyage-4` (1024 dims)             |
+| `EMBEDDINGS_URL`             | no       | —                  | Any OpenAI-compatible `/v1` endpoint, e.g. Ollama        |
+| `EMBEDDINGS_MODEL`           | no       | `nomic-embed-text` | Model name for `EMBEDDINGS_URL`                          |
+| `RATE_LIMIT_PER_MINUTE`      | no       | `100`              | Requests per minute per client, all routes               |
+| `PAID_RATE_LIMIT_PER_MINUTE` | no       | `20`               | Extra limit on routes that call a paid provider (search) |
 
 Embedding provider: `VOYAGE_API_KEY` wins if both are set; with neither, the
 app still runs and search is full-text only. Empty values count as unset.
@@ -107,7 +109,8 @@ npm run embeddings:reindex   # embeds new/changed products only
 
 ## Authentication
 
-Reads are public. Writes (`POST`, `PATCH`, `DELETE`) need an API key:
+Product reads work without a key. Writes (`POST`, `PATCH`, `DELETE`) need
+an API key:
 
 ```bash
 curl -X POST localhost:3000/products \
@@ -117,6 +120,12 @@ curl -X POST localhost:3000/products \
 ```
 
 Missing, wrong, revoked or expired key → `401`.
+
+A key on a product read is optional but, when sent, it is checked: a wrong,
+revoked or expired key → `401` (a dead key fails loudly instead of silently
+turning anonymous). Sending a key on reads gives the client its own rate-limit
+budget (see [Rate limiting](#rate-limiting)). `/` and `/health` never look at
+the key.
 
 Keys are issued from the command line, one per integration or script:
 
@@ -130,22 +139,40 @@ npm run api-key:revoke -- <id>                   # takes effect immediately
   cannot be recovered: revoke it and create a new one.
 - There is no HTTP endpoint for keys on purpose: a leaked key cannot create
   more keys.
-- Every route is closed by default (global guard); only routes marked
-  `@Public()` are open. A new endpoint needs a key unless made public.
+- Every route is closed by default (global guard). `@Authenticate({ optional:
+true })` makes the key optional (product reads); `@Public()` skips auth
+  entirely (`/`, `/health`). A new endpoint needs a key unless marked.
 - The `cas_` prefix lets secret scanners (e.g. GitHub push protection) spot
   leaked keys.
 
+## Rate limiting
+
+Every client has a budget per minute, counted per API key when one is sent,
+otherwise per IP:
+
+| Limit     | Default | Applies to                                                                                    |
+| --------- | ------- | --------------------------------------------------------------------------------------------- |
+| `default` | 100/min | all routes together (one budget per client, not per route)                                    |
+| `paid`    | 20/min  | routes that call a paid provider: `GET /products/search` (each query = one embedding request) |
+
+Over the limit → `429` with a `Retry-After` header (`Retry-After-paid` for the
+paid limit). Responses carry `X-RateLimit-Limit` / `-Remaining` / `-Reset`
+(and `-paid` variants). `/health` is never limited, so load balancer probes
+don't get `429`. A request with a bad key is rejected (`401`) before it is
+counted. New routes that call an LLM or embeddings: tag them
+`@PaidProviderCall()`.
+
 ## API
 
-| Method   | Path               | Auth | Success          | Errors                                     |
-| -------- | ------------------ | ---- | ---------------- | ------------------------------------------ |
-| `GET`    | `/health`          | —    | 200              | 503 when the database is down              |
-| `GET`    | `/products`        | —    | 200, one page    | 400 invalid `limit` / `after`              |
-| `GET`    | `/products/search` | —    | 200, ranked list | 400 empty or too long `q`, invalid `limit` |
-| `GET`    | `/products/:id`    | —    | 200              | 404                                        |
-| `POST`   | `/products`        | key  | 201, the product | 400 invalid body, 401, 409 duplicate       |
-| `PATCH`  | `/products/:id`    | key  | 200              | 400 empty or invalid body, 401, 404, 409   |
-| `DELETE` | `/products/:id`    | key  | 204              | 401, 404                                   |
+| Method   | Path               | Auth         | Success          | Errors                                                  |
+| -------- | ------------------ | ------------ | ---------------- | ------------------------------------------------------- |
+| `GET`    | `/health`          | —            | 200              | 503 when the database is down                           |
+| `GET`    | `/products`        | optional key | 200, one page    | 400 invalid `limit` / `after`, 401 bad key              |
+| `GET`    | `/products/search` | optional key | 200, ranked list | 400 empty or too long `q`, invalid `limit`, 401 bad key |
+| `GET`    | `/products/:id`    | optional key | 200              | 401 bad key, 404                                        |
+| `POST`   | `/products`        | key          | 201, the product | 400 invalid body, 401, 409 duplicate                    |
+| `PATCH`  | `/products/:id`    | key          | 200              | 400 empty or invalid body, 401, 404, 409                |
+| `DELETE` | `/products/:id`    | key          | 204              | 401, 404                                                |
 
 Product body: `sku` (string), `name` (string), `priceCents` (integer cents,
 ≥ 0), `description` (optional, ≤ 5000 chars). `PATCH` accepts any subset,
@@ -225,6 +252,10 @@ The app closes connections on `SIGTERM` (shutdown hooks are enabled).
 >
 > - `db:migrate` needs the `drizzle-kit` dev dependency, so installs with
 >   `--omit=dev` cannot run migrations yet.
-> - No rate limiting yet: with a paid embedding provider, every search costs
->   one embedding request.
+> - Rate-limit counters live in memory: each instance counts on its own
+>   (N instances → N× the limit) and a restart resets them. Several
+>   instances need a shared store (Redis).
+> - Behind a reverse proxy, anonymous clients are counted by the proxy's IP
+>   (all share one budget) until Express `trust proxy` is set for that proxy.
+>   Clients with an API key are not affected.
 > - Embeddings are refreshed only by `npm run embeddings:reindex`.

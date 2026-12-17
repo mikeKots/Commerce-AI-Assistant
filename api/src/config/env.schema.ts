@@ -9,5 +9,9 @@ export const envSchema = z.object({
   VOYAGE_API_KEY: z.string().optional(),
   EMBEDDINGS_URL: z.string().optional(),
   EMBEDDINGS_MODEL: z.string().optional(),
+  // Requests per minute per client (API key, else IP), all routes.
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(100),
+  // Stricter limit for routes that call a paid AI provider (search embeds every query).
+  PAID_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(20),
 });
 export type Env = z.infer<typeof envSchema>;

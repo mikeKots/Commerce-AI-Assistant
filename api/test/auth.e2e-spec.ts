@@ -59,6 +59,43 @@ describe('API key auth (e2e)', () => {
     });
   });
 
+  describe('product reads: key optional, but checked when sent', () => {
+    // @Authenticate({ optional: true }): a sent key must be valid, so a dead
+    // key fails loudly instead of silently falling back to anonymous.
+    const reads = [
+      ['GET /products', '/products', 200],
+      ['GET /products/search', '/products/search?q=bag', 200],
+      ['GET /products/:id', '/products/999', 404],
+    ] as const;
+
+    it.each(reads)('%s with a valid key → %i', async (_, path, status) => {
+      const { key } = await keys.create('e2e');
+      await request(server()).get(path).set(bearer(key)).expect(status);
+    });
+
+    it.each(reads)('%s with a wrong secret → 401', async (_, path) => {
+      const { id } = await keys.create('e2e');
+      await request(server())
+        .get(path)
+        .set(bearer(`cas_${id}_wrong-secret`))
+        .expect(401);
+    });
+
+    it.each(reads)('%s with a revoked key → 401', async (_, path) => {
+      const { key, id } = await keys.create('e2e');
+      await keys.revoke(id);
+      await request(server()).get(path).set(bearer(key)).expect(401);
+    });
+
+    // @Public(): the key is never looked at, even a garbage one.
+    it.each([
+      ['GET /', '/'],
+      ['GET /health', '/health'],
+    ])('%s ignores a bad key → 200', async (_, path) => {
+      await request(server()).get(path).set(bearer('cas_bad_key')).expect(200);
+    });
+  });
+
   describe('writes without a valid key → 401', () => {
     // Every write route. A new write route must be added here, and it is
     // closed even if forgotten (global guard), so this list can only lag safely.
