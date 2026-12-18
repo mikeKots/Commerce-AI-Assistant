@@ -1,7 +1,5 @@
 import { existsSync } from 'node:fs';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { Pool } from 'pg';
+import { runMigrations } from '../src/database/migrations.js';
 
 // Runs once before all e2e tests (vitest globalSetup).
 export default async function setup() {
@@ -35,10 +33,6 @@ export default async function setup() {
     );
   }
 
-  const pool = new Pool({ connectionString: url });
-  try {
-    await migrate(drizzle({ client: pool }), { migrationsFolder: './drizzle' });
-  } finally {
-    await pool.end();
-  }
+  // The same code path as `npm run db:migrate` in production.
+  await runMigrations(url);
 }
