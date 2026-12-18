@@ -195,6 +195,9 @@ curl -N localhost:3000/agent/chat -H 'content-type: application/json' \
   takes `maxPriceCents` and filters both the full-text and the vector list
   (pgvector iterative scan, so cheap matches behind expensive nearer ones are
   still found).
+- The agent quotes each product's own price and never adds prices up: a
+  total would skip tax, shipping and discounts, and model arithmetic can be
+  wrong. The eval fails any amount not returned by a tool, totals included.
 - Tools only read the catalog, so a prompt-injected product description can
   mislead an answer but cannot change data.
 
@@ -203,15 +206,39 @@ the seed catalog and checks: it searched, every SKU and price in the answer
 came from a tool, the expected product is named, a stated budget is kept.
 Results on the seed catalog (2026-12-17, after the budget filter):
 
-| Model                                           | Passed                   | Seconds per answer | Typical failures                             |
-| ----------------------------------------------- | ------------------------ | ------------------ | -------------------------------------------- |
-| `qwen3:8b`, reasoning off                       | 8/9                      | 8–15               | Ukrainian question: wrong language / product |
-| `qwen3:8b`, reasoning on (before budget filter) | 7/9                      | 17–45              | ignored budgets; one invented price          |
-| `llama3.2` (3B)                                 | 5/9                      | 2–4                | invents prices                               |
-| Claude                                          | not run yet (no API key) |
+| Model                                           | Passed | Seconds per answer | Typical failures                                     |
+| ----------------------------------------------- | ------ | ------------------ | ---------------------------------------------------- |
+| `claude-haiku-5-5`                              | 9/9 ×3 | 2–5                | before the no-totals rule: summed prices (bag + pad) |
+| `claude-sonnet-5-5` (`CHAT_MODEL`)              | 9/9 ×3 | 2–7                | none; same quality as Haiku, slower and dearer       |
+| `qwen3:8b`, reasoning off                       | 8/9    | 8–15               | Ukrainian question: wrong language / product         |
+| `qwen3:8b`, reasoning on (before budget filter) | 7/9    | 17–45              | ignored budgets; one invented price                  |
+| `llama3.2` (3B)                                 | 5/9    | 2–4                | invents prices                                       |
 
 Local models are fine for development, not for shoppers: use Claude in
 production and re-run the eval when changing model or prompt.
+
+## MCP server
+
+`/mcp` serves the catalog to any MCP client (Claude Code, Claude Desktop,
+Cursor) over Streamable HTTP. Its tools are the agent's tools, same code:
+`search_products` (hybrid search, optional `maxPriceCents`) and
+`get_product`, both marked read-only. No LLM provider is needed: the client
+brings its own model.
+
+```bash
+claude mcp add --transport http shop http://localhost:3000/mcp
+# with a key (counted per key instead of per IP):
+claude mcp add --transport http shop http://localhost:3000/mcp \
+  --header "Authorization: Bearer cas_<id>_<secret>"
+```
+
+- Auth: same as product reads. No key works; a bad, expired or revoked key
+  gets `401` before MCP runs.
+- Rate limits count per tool call: `search_products` is `paid` (one
+  embedding per query), `get_product` is `default`. Over the limit the call
+  returns a tool error `Too Many Requests` (the HTTP status stays 200: one
+  request can mix paid and free calls).
+- Stateless: any instance answers any request, no sticky sessions.
 
 ## API
 
@@ -222,6 +249,7 @@ production and re-run the eval when changing model or prompt.
 | `GET`    | `/products/search` | optional key | 200, ranked list | 400 empty or too long `q`, invalid `limit`, 401 bad key |
 | `GET`    | `/products/:id`    | optional key | 200              | 401 bad key, 404                                        |
 | `POST`   | `/agent/chat`      | optional key | 200, SSE stream  | 400 invalid messages, 401 bad key, 429, 503 agent off   |
+| `POST`   | `/mcp`             | optional key | 200, JSON-RPC    | 401 bad key; tool errors inside the result              |
 | `POST`   | `/products`        | key          | 201, the product | 400 invalid body, 401, 409 duplicate                    |
 | `PATCH`  | `/products/:id`    | key          | 200              | 400 empty or invalid body, 401, 404, 409                |
 | `DELETE` | `/products/:id`    | key          | 204              | 401, 404                                                |
@@ -316,3 +344,7 @@ The app closes connections on `SIGTERM` (shutdown hooks are enabled).
 >   watermark, planned with catalog sync).
 > - A missed tick (all instances down) is not caught up; the next tick
 >   embeds everything changed since.
+> - MCP: Streamable HTTP only (no stdio) and API keys only (no OAuth): fine
+>   for a public catalog, not for per-shopper data. Browser-based MCP
+>   clients are refused (403) unless their origin is `localhost` or `127.0.0.1`
+>   (`allowedOrigins`); non-browser clients send no `Origin` and pass.

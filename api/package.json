@@ -32,12 +32,14 @@
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.123",
     "@ai-sdk/openai-compatible": "^3.0.106",
+    "@modelcontextprotocol/server": "^2.5.0",
     "@nestjs/ai": "^1.0.0",
     "@nestjs/authentication": "^1.0.0",
     "@nestjs/common": "^12.0.1",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.0.1",
     "@nestjs/locks": "^1.0.0",
+    "@nestjs/mcp": "^1.0.0",
     "@nestjs/platform-express": "^12.0.1",
     "@nestjs/schedule": "^12.0.4",
     "@nestjs/throttler": "^6.8.0",
@@ -51,6 +53,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.5.0",
     "@nestjs/cli": "^12.0.0",
     "@nestjs/mau": "^0.2.6",
     "@nestjs/schematics": "^12.0.0",
