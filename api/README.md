@@ -346,4 +346,5 @@ The app closes connections on `SIGTERM` (shutdown hooks are enabled).
 >   embeds everything changed since.
 > - MCP: Streamable HTTP only (no stdio) and API keys only (no OAuth): fine
 >   for a public catalog, not for per-shopper data. Browser-based MCP
->   clients are refused unless their origin is localhost (`allowedOrigins`).
+>   clients are refused (403) unless their origin is `localhost` or `127.0.0.1`
+>   (`allowedOrigins`); non-browser clients send no `Origin` and pass.

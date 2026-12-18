@@ -155,6 +155,13 @@ describe('MCP server (e2e)', () => {
       expect(res.text).toContain('search_products');
     });
 
+    // DNS rebinding / drive-by pages: only local browser origins get in.
+    it('refuses browser origins other than localhost', async () => {
+      await list().set('origin', 'http://localhost:5173').expect(200);
+      await list().set('origin', 'https://evil.example').expect(403);
+      await list().set('origin', 'http://localhost.evil.example').expect(403);
+    });
+
     it('a bad key → 401 before MCP runs', async () => {
       await list().set('authorization', 'Bearer cas_nope_nope').expect(401);
     });
