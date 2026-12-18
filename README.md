@@ -17,7 +17,7 @@ Magento is the first, with Shopify and WooCommerce planned.
 | Rate limiting     | ✅ done | per key or IP; stricter limit on search (paid embedding calls)        |
 | Automatic reindex | ✅ done | every 5 min on one instance (Postgres locks); CLI for manual runs     |
 | LLM agent         | 🧪 beta | SSE chat, search as a tool; Claude or Ollama; quality checked by eval |
-| MCP server        | 🔜 next | the same service for MCP clients                                      |
+| MCP server        | 🧪 beta | `/mcp` (Streamable HTTP): the agent's catalog tools                   |
 | Deploy            | 🔜      | Docker image, migrations as a release step                            |
 | Magento adapter   | 🔜      | first catalog source                                                  |
 
@@ -61,7 +61,7 @@ Full setup, configuration, API reference and operations:
 ## Architecture
 
 ```
-            HTTP          LLM agent           MCP (next)
+            HTTP          LLM agent           MCP
                  \              |              /
                   ProductsService.search()            ← one entry point
                    /                      \

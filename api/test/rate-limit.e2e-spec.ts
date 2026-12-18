@@ -138,4 +138,33 @@ describe('Rate limiting (e2e)', () => {
       await statuses(DEFAULT_LIMIT + 1, () => write('cas_bad_key')),
     ).toEqual(Array(DEFAULT_LIMIT + 1).fill(401));
   });
+
+  // Over MCP the throttler runs per tool call: one HTTP request can carry a
+  // paid search or a free get, so the paid limit is a tool error, not a 429.
+  it('MCP: search_products uses the paid limit, get_product does not', async () => {
+    const tool = async (name: string, args: Record<string, unknown>) => {
+      const res = await request(server())
+        .post('/mcp')
+        .set('accept', 'application/json, text/event-stream')
+        .send({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name, arguments: args },
+        })
+        .expect(200);
+      const data = res.text.split('\n').find((l) => l.startsWith('data: '));
+      return (JSON.parse(data!.slice(6)) as { result: { isError?: boolean } })
+        .result;
+    };
+    const search = () => tool('search_products', { query: 'bag' });
+
+    for (let i = 0; i < PAID_LIMIT; i++)
+      expect((await search()).isError).toBeFalsy();
+    expect(await search()).toMatchObject({
+      isError: true,
+      content: [{ text: 'ThrottlerException: Too Many Requests' }],
+    });
+    expect((await tool('get_product', { id: 1 })).isError).toBeFalsy();
+  });
 });

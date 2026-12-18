@@ -21,6 +21,8 @@ import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { ScheduleModule } from '@nestjs/schedule';
 import { LocksModule } from '@nestjs/locks';
 import { LockStoreModule } from './locks/lock-store.module.js';
+import { McpModule } from '@nestjs/mcp';
+import { Authenticate } from '@nestjs/authentication';
 
 // Only the provider vars: both selectors ignore everything else.
 function aiEnv(config: ConfigService<Env, true>) {
@@ -80,6 +82,11 @@ function aiEnv(config: ConfigService<Env, true>) {
     EmbeddingsModule,
     ReindexJobModule,
     AgentModule,
+    McpModule.forRoot({
+      name: 'commerce-ai-assistant',
+      version: '0.0.1',
+      decorators: [Authenticate({ optional: true })],
+    }),
   ],
   controllers: [AppController],
   providers: [
