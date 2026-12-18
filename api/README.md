@@ -239,6 +239,11 @@ claude mcp add --transport http shop http://localhost:3000/mcp \
   returns a tool error `Too Many Requests` (the HTTP status stays 200: one
   request can mix paid and free calls).
 - Stateless: any instance answers any request, no sticky sessions.
+- Streamable HTTP only, by design: the catalog is a remote service, and stdio
+  would hand every client the database credentials.
+- API keys, no OAuth: catalog tools return the same data to everyone, guests
+  included. OAuth comes with per-shopper tools (orders, saved addresses),
+  signed in with the store's own customer accounts.
 
 ## API
 
@@ -344,7 +349,6 @@ The app closes connections on `SIGTERM` (shutdown hooks are enabled).
 >   watermark, planned with catalog sync).
 > - A missed tick (all instances down) is not caught up; the next tick
 >   embeds everything changed since.
-> - MCP: Streamable HTTP only (no stdio) and API keys only (no OAuth): fine
->   for a public catalog, not for per-shopper data. Browser-based MCP
->   clients are refused (403) unless their origin is `localhost` or `127.0.0.1`
->   (`allowedOrigins`); non-browser clients send no `Origin` and pass.
+> - MCP: Browser-based clients are refused (403) unless their origin is
+>   `localhost` or `127.0.0.1` (`allowedOrigins`); non-browser clients send no
+>   `Origin` and pass.
