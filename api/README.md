@@ -272,7 +272,8 @@ the next one. Stable under concurrent inserts, fast on large tables.
 | Command                                   | What it does                           |
 | ----------------------------------------- | -------------------------------------- |
 | `npm run start:dev`                       | API with reload on :3000               |
-| `npm run db:migrate`                      | apply migrations                       |
+| `npm run db:migrate`                      | build, then apply migrations           |
+| `npm run db:migrate:prod`                 | apply migrations from `dist/` (prod)   |
 | `npm run db:generate -- --name <name>`    | new migration from schema changes      |
 | `npm run db:seed`                         | load demo products (not in production) |
 | `npm run embeddings:reindex`              | embed new/changed products             |
@@ -328,16 +329,20 @@ test` before pushing.
 
 ```bash
 npm ci && npm run build
-npm run db:migrate   # before starting the new version
+npm ci --omit=dev        # optional: drop devDependencies after the build
+npm run db:migrate:prod  # before starting the new version
 npm run start:prod
 ```
+
+Migrations run with `drizzle-orm` (a prod dependency), so no dev tools are
+needed. Each run applies all pending migrations in one transaction, under a
+Postgres advisory lock: several instances may run it at once, one applies,
+the others wait and find nothing to do.
 
 The app closes connections on `SIGTERM` (shutdown hooks are enabled).
 
 > **Known limitations** (tracked for the deploy stage):
 >
-> - `db:migrate` needs the `drizzle-kit` dev dependency, so installs with
->   `--omit=dev` cannot run migrations yet.
 > - Rate-limit counters live in memory: each instance counts on its own
 >   (N instances → N× the limit) and a restart resets them. Several
 >   instances need a shared store (Redis).
