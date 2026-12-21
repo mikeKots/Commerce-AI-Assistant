@@ -167,6 +167,60 @@ describe('ProductsService.search hybrid (e2e)', () => {
     captured.length = 0;
   });
 
+  describe('relevance threshold (VECTOR_MAX_DISTANCE)', () => {
+    let thresholded: ProductsService;
+    let thresholdModule: TestingModule;
+
+    beforeAll(async () => {
+      // Read once when the service is built; restored right after.
+      process.env.VECTOR_MAX_DISTANCE = '0.5';
+      try {
+        thresholdModule = await createModule({ fake });
+      } finally {
+        process.env.VECTOR_MAX_DISTANCE = '';
+      }
+      thresholded = thresholdModule.get(ProductsService);
+    });
+
+    afterAll(async () => {
+      await thresholdModule.close();
+    });
+
+    // Query 'zzz' = axis(0). Cosine distance: axis(0) → 0, axis(1) → 1.
+    it('drops vector matches beyond VECTOR_MAX_DISTANCE', async () => {
+      await addProduct('NEAR', 'Steel Pan', axis(0));
+      await addProduct('FAR', 'Wool Hat', axis(1));
+
+      expect(skus(await thresholded.search('zzz', 10))).toEqual(['NEAR']);
+    });
+
+    it('keeps a match exactly at the threshold', async () => {
+      // tilt √3 → cos = 1/2 → distance exactly 0.5
+      await addProduct('EDGE', 'Steel Pan', axis(0, 1, Math.sqrt(3)));
+
+      expect(skus(await thresholded.search('zzz', 10))).toEqual(['EDGE']);
+    });
+
+    it('keeps full-text matches whatever their vector distance', async () => {
+      await addProduct('MUG-1', 'Blue Mug', axis(1));
+
+      expect(skus(await thresholded.search('blue', 10))).toEqual(['MUG-1']);
+    });
+
+    it('model with no embeddings yet still returns full-text matches', async () => {
+      await addProduct('MUG-2', 'Blue Mug');
+
+      expect(skus(await thresholded.search('blue', 10))).toEqual(['MUG-2']);
+    });
+  });
+
+  it('no threshold configured → far vectors still returned', async () => {
+    await addProduct('NEAR', 'Steel Pan', axis(0));
+    await addProduct('FAR', 'Wool Hat', axis(1));
+
+    expect(skus(await service.search('zzz', 10))).toEqual(['NEAR', 'FAR']);
+  });
+
   it('finds by meaning when full-text has no match', async () => {
     await addProduct('PAN-1', 'Steel Pan', axis(1));
     await addProduct('COAT-1', 'Wool Coat', axis(0, 1, 0.1));

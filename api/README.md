@@ -54,6 +54,7 @@ the app refuses to start if one is invalid.
 | `EMBEDDINGS_MODEL`           | no       | `nomic-embed-text`              | Model name for `EMBEDDINGS_URL`                                                                             |
 | `RATE_LIMIT_PER_MINUTE`      | no       | `100`                           | Requests per minute per client, all routes                                                                  |
 | `PAID_RATE_LIMIT_PER_MINUTE` | no       | `20`                            | Extra limit on routes that call a paid provider (search)                                                    |
+| `VECTOR_MAX_DISTANCE`        | no       | built-in per model              | Max cosine distance (0 < x < 2) for vector matches; overrides the built-in value. Invalid → app won't start |
 | `REINDEX_CRON`               | no       | `*/5 * * * *`                   | When to embed new/changed products (server time zone); empty = off. Invalid → app won't start               |
 | `ANTHROPIC_API_KEY`          | no       | —                               | Agent LLM: Claude (`claude-haiku-5-5`). An API key from console.anthropic.com, not a claude.ai subscription |
 | `CHAT_URL`                   | no       | —                               | Agent LLM: any OpenAI-compatible `/v1` endpoint, e.g. Ollama `http://localhost:11434/v1`                    |
@@ -75,6 +76,13 @@ Two rankings, merged with Reciprocal Rank Fusion (k = 60):
   coats and sweaters with no shared words.
 
 A product found by both lists ranks above one found by a single list.
+
+**Relevance threshold.** The vector list always has a "nearest" product, even
+for a query the catalog can't answer. Vector matches farther than a max
+cosine distance are dropped before the merge; full-text matches are never
+dropped. The distance is set per model from the search eval, or by
+`VECTOR_MAX_DISTANCE`. A model with no value (none are calibrated yet) keeps
+every vector match.
 
 | `/health` → `search` | When                     | Behaviour                                      |
 | -------------------- | ------------------------ | ---------------------------------------------- |
