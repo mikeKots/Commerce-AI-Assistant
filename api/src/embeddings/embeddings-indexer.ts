@@ -7,6 +7,7 @@ import { DRIZZLE } from '../database/database.constants.js';
 import { products } from '../products/products.schema.js';
 import { productEmbeddings } from './product-embeddings.schema.js';
 import { defaultModelId } from './default-model-id.js';
+import { formatDocument } from './model-format.js';
 
 // Rows per provider call + DB write: a crash mid-run keeps finished batches.
 const BATCH_SIZE = 128;
@@ -65,7 +66,8 @@ export class EmbeddingsIndexer {
 
     const stale = rows
       .map((r) => {
-        const text = embeddingText(r);
+        // Hash the formatted text: a formatting change re-embeds by itself.
+        const text = formatDocument(model, embeddingText(r));
         return { id: r.id, text, oldHash: r.hash, newHash: contentHash(text) };
       })
       .filter((r) => r.oldHash !== r.newHash);
