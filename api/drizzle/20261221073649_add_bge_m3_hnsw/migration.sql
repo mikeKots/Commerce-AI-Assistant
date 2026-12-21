@@ -1,0 +1,1 @@
+CREATE INDEX "product_embeddings_bge_m3_hnsw" ON "product_embeddings" USING hnsw (("embedding"::vector(1024)) vector_cosine_ops) WHERE "model" = 'bge-m3';
