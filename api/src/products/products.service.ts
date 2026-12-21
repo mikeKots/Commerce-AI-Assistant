@@ -13,6 +13,7 @@ import { AiEmbeddingModels, AiService } from '@nestjs/ai'; // value imports: DI 
 import { defaultModelId } from '../embeddings/default-model-id.js';
 import { formatQuery } from '../embeddings/model-format.js';
 import { maxVectorDistance } from '../embeddings/vector-threshold.js';
+import { QueryEmbeddingCache } from '../embeddings/query-embedding-cache.js';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.schema.js';
 import { productEmbeddings } from '../embeddings/product-embeddings.schema.js';
@@ -33,6 +34,7 @@ export class ProductsService {
   constructor(
     @Inject(DRIZZLE) private readonly db: NodePgDatabase,
     config: ConfigService<Env, true>,
+    private readonly queryCache: QueryEmbeddingCache,
     // Both undefined when no embedding provider is configured
     // (AiModule not registered) → search is full-text only.
     @Optional() private readonly ai?: AiService,
@@ -53,18 +55,26 @@ export class ProductsService {
     const model = defaultModelId(this.models);
     if (!this.ai || !model) return this.fullTextSearch(q, limit, maxPriceCents);
 
-    let vector: number[];
-    try {
-      const { embedding } = await this.ai.embed({
-        value: formatQuery(model, q),
-        // Voyage embeds queries differently from documents; others ignore it.
-        providerOptions: { voyage: { inputType: 'query' } },
-      });
-      vector = embedding;
-    } catch (err) {
-      // Fail open: provider down / rate-limited → worse ranking, not an error.
-      this.logger.warn(`Embedding failed, full-text fallback: ${String(err)}`);
-      return this.fullTextSearch(q, limit, maxPriceCents);
+    // Normalized text is both the cache key and what gets embedded, so a
+    // hit is exactly what the provider would return. Model is fixed per process.
+    const key = q.trim().replace(/\s+/g, ' ').toLowerCase();
+    let vector = this.queryCache.get(key);
+    if (!vector) {
+      try {
+        const { embedding } = await this.ai.embed({
+          value: formatQuery(model, key),
+          // Voyage embeds queries differently from documents; others ignore it.
+          providerOptions: { voyage: { inputType: 'query' } },
+        });
+        vector = embedding;
+        this.queryCache.set(key, vector);
+      } catch (err) {
+        // Fail open: provider down / rate-limited → worse ranking, not an error.
+        this.logger.warn(
+          `Embedding failed, full-text fallback: ${String(err)}`,
+        );
+        return this.fullTextSearch(q, limit, maxPriceCents);
+      }
     }
     return this.hybridSearch(q, vector, model, limit, maxPriceCents);
   }

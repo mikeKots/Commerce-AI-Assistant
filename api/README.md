@@ -92,6 +92,12 @@ every vector match.
 If the provider fails on a query (down, rate-limited), that query falls back
 to full-text and logs a warning; it does not return an error.
 
+**Query embedding cache.** The last 1000 query vectors are kept in memory, so
+a repeated query (popular searches, next page, retries) makes no provider
+call. Queries are normalized first (trimmed, spaces collapsed, lowercased):
+`Winter Coat` and ` winter  coat` share one entry. Failed calls are not
+cached.
+
 ### Set up vector search
 
 Local and free, with Ollama:
@@ -355,6 +361,8 @@ The app closes connections on `SIGTERM` (shutdown hooks are enabled).
 
 > **Known limitations** (tracked for the deploy stage):
 >
+> - The query embedding cache lives in memory: each instance has its own,
+>   and it is empty after a restart.
 > - Rate-limit counters live in memory: each instance counts on its own
 >   (N instances → N× the limit) and a restart resets them. Several
 >   instances need a shared store (Redis).
