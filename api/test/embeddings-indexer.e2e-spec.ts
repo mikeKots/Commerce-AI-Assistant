@@ -296,6 +296,29 @@ describe('EmbeddingsIndexer (e2e)', () => {
       const rows = await db.select().from(productEmbeddings);
       expect(rows).toEqual([]);
     });
+
+    // The partial HNSW index casts to a fixed size, so a wrong-size vector
+    // for an indexed model is rejected instead of silently never matching.
+    it.each([
+      ['voyage-4', 1024, 768],
+      ['nomic-embed-text', 768, 1024],
+      ['bge-m3', 1024, 768],
+    ])('%s rows must be %i dims', async (model, dims, wrong) => {
+      const [{ id }] = await seed(db, 1);
+
+      const insert = (n: number) =>
+        db.insert(productEmbeddings).values({
+          productId: id,
+          model,
+          contentHash: `h${n}`,
+          embedding: Array.from({ length: n }, () => 0.5),
+        });
+
+      await expect(insert(wrong)).rejects.toMatchObject({
+        cause: { message: `expected ${dims} dimensions, not ${wrong}` },
+      });
+      await expect(insert(dims)).resolves.toBeDefined();
+    });
   });
 
   describe('without an embedding provider', () => {

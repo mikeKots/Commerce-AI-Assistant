@@ -117,7 +117,7 @@ npm run embeddings:reindex   # embeds new/changed products only
   products as `search_document: …` and queries as `search_query: …`.
   The content hash covers the prefixed text, so changing a model's prefix
   re-embeds everything on the next run (once, automatically).
-- `voyage-4` and `nomic-embed-text` have HNSW indexes. Another model works,
+- `voyage-4`, `nomic-embed-text` and `bge-m3` have HNSW indexes. Another model works,
   but scans all its vectors (fine for small catalogs); add a partial index
   in a migration for large ones.
 

@@ -11,7 +11,7 @@ import { sql } from 'drizzle-orm';
 import { products } from '../products/products.schema.js';
 
 // pgvector `vector` WITHOUT fixed dimensions: rows of different models
-// (voyage-4 = 1024, nomic-embed-text = 768) share one column.
+// (voyage-4 = 1024, nomic-embed-text = 768, bge-m3 = 1024) share one column.
 // Per-model HNSW indexes below cast to a fixed size.
 const vector = customType<{ data: number[]; driverData: string }>({
   dataType: () => 'vector',
@@ -44,5 +44,8 @@ export const productEmbeddings = pgTable(
     index('product_embeddings_nomic_embed_text_hnsw')
       .using('hnsw', sql`(${t.embedding}::vector(768)) vector_cosine_ops`)
       .where(sql`${t.model} = 'nomic-embed-text'`),
+    index('product_embeddings_bge_m3_hnsw')
+      .using('hnsw', sql`(${t.embedding}::vector(1024)) vector_cosine_ops`)
+      .where(sql`${t.model} = 'bge-m3'`),
   ],
 );

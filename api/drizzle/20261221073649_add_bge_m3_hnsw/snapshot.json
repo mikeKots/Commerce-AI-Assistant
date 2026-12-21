@@ -1,0 +1,55 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "18b542c7-a693-4fde-b2e3-1fe9829847b0",
+  "prevIds": [
+    "f24ee350-3fe2-4283-af38-935cb6ab19cd"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "product_embeddings",
+        "product_embeddings_bge_m3_hnsw"
+      ],
+      "writes": [
+        "s|idx|public.product_embeddings_bge_m3_hnsw",
+        "n|idx|public.product_embeddings_bge_m3_hnsw",
+        "e|idx|public.product_embeddings_bge_m3_hnsw",
+        "n|rel|public.product_embeddings_bge_m3_hnsw"
+      ],
+      "reads": [
+        "n|tbl|public.product_embeddings",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "product_embeddings",
+        "name": "product_embeddings_bge_m3_hnsw",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "(\"embedding\"::vector(1024)) vector_cosine_ops",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"model\" = 'bge-m3'",
+        "with": "",
+        "method": "hnsw",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}
