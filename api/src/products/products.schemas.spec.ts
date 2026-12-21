@@ -2,6 +2,7 @@ import {
   createProductSchema,
   idParamSchema,
   listProductsQuerySchema,
+  suggestProductsQuerySchema,
   updateProductSchema,
 } from './products.schemas.js';
 
@@ -147,5 +148,29 @@ describe('idParamSchema', () => {
     ['not a number', 'abc'],
   ])('rejects: %s', (_name, input) => {
     expect(idParamSchema.safeParse(input).success).toBe(false);
+  });
+});
+
+describe('suggestProductsQuerySchema', () => {
+  it.each([
+    ['default limit 5, q trimmed', { q: ' park ' }, { q: 'park', limit: 5 }],
+    ['limit upper bound', { q: 'p', limit: '10' }, { q: 'p', limit: 10 }],
+    [
+      'q at max length',
+      { q: 'a'.repeat(100) },
+      { q: 'a'.repeat(100), limit: 5 },
+    ],
+  ])('accepts: %s', (_name, input, expected) => {
+    expect(suggestProductsQuerySchema.parse(input)).toEqual(expected);
+  });
+
+  it.each([
+    ['missing q', {}],
+    ['blank q', { q: '   ' }],
+    ['q too long', { q: 'a'.repeat(101) }],
+    ['limit zero', { q: 'p', limit: '0' }],
+    ['limit above max', { q: 'p', limit: '11' }],
+  ])('rejects: %s', (_name, input) => {
+    expect(suggestProductsQuerySchema.safeParse(input).success).toBe(false);
   });
 });

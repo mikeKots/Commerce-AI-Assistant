@@ -18,6 +18,7 @@ describe('ProductsController', () => {
     findById: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),
+    suggest: vi.fn(),
   };
   const createBody = { sku: 'SKU1' } as CreateProduct;
   const updateBody = { sku: 'SKU2' } as UpdateProduct;
@@ -173,6 +174,18 @@ describe('ProductsController', () => {
       const boom = new Error('db down');
       service.list.mockRejectedValue(boom);
       await expect(controller.list({} as never)).rejects.toBe(boom);
+    });
+  });
+
+  describe('suggest', () => {
+    it('forwards q and limit and returns the service result as-is', async () => {
+      const rows = [{ id: 1 }];
+      service.suggest.mockResolvedValue(rows);
+
+      await expect(controller.suggest({ q: 'parka', limit: 3 })).resolves.toBe(
+        rows,
+      );
+      expect(service.suggest).toHaveBeenCalledWith('parka', 3);
     });
   });
 

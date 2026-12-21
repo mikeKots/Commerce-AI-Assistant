@@ -23,6 +23,8 @@ import {
   type ListProductsQuery,
   searchProductsQuerySchema,
   type SearchProductsQuery,
+  suggestProductsQuerySchema,
+  type SuggestProductsQuery,
 } from './products.schemas.js';
 import { PG_ERROR, violatedConstraint } from '../database/pg-errors.js';
 import { Authenticate } from '@nestjs/authentication';
@@ -58,6 +60,16 @@ export class ProductsController {
     @Query({ schema: searchProductsQuerySchema }) query: SearchProductsQuery,
   ) {
     return this.products.search(query.q, query.limit);
+  }
+
+  // As-you-type: no provider call, so only the default rate limit.
+  // Before ':id' for the same reason as search.
+  @Authenticate({ optional: true })
+  @Get('suggest')
+  suggest(
+    @Query({ schema: suggestProductsQuerySchema }) query: SuggestProductsQuery,
+  ) {
+    return this.products.suggest(query.q, query.limit);
   }
 
   @Post() // 201 by default
