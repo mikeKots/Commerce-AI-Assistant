@@ -143,7 +143,8 @@ describe('ProductsService.search hybrid (e2e)', () => {
   beforeAll(async () => {
     fake = new FakeEmbeddingModel(
       (call) => {
-        const q = call.values[0];
+        // Vectors are keyed by the raw query; the prefix is asserted separately.
+        const q = call.values[0].replace(/^search_query: /, '');
         if (q === 'boom') return new Error('provider down');
         const vector = QUERY_VECTORS[q];
         if (!vector) throw new Error(`test: no vector for "${q}"`);
@@ -252,11 +253,16 @@ describe('ProductsService.search hybrid (e2e)', () => {
     });
   });
 
+  it('sends the nomic query prefix to the provider', async () => {
+    await service.search('zzz', 10);
+
+    expect(fake.lastCall?.values).toEqual(['search_query: zzz']);
+  });
+
   it('embeds the search text as a Voyage "query", not a "document"', async () => {
     await service.search('zzz', 10);
 
     expect(fake.calls).toHaveLength(1);
-    expect(fake.lastCall?.values).toEqual(['zzz']);
     expect(fake.lastCall?.options.providerOptions).toEqual({
       voyage: { inputType: 'query' },
     });

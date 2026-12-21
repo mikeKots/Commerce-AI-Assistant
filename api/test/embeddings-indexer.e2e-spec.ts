@@ -16,6 +16,7 @@ import {
   embeddingText,
 } from '../src/embeddings/embeddings-indexer.js';
 import { EmbeddingsModule } from '../src/embeddings/embeddings.module.js';
+import { formatDocument } from '../src/embeddings/model-format.js';
 import { productEmbeddings } from '../src/embeddings/product-embeddings.schema.js';
 import { products } from '../src/products/products.schema.js';
 
@@ -126,7 +127,7 @@ describe('EmbeddingsIndexer (e2e)', () => {
       expect(rows[0]).toEqual({
         productId: 1,
         model: MODEL,
-        contentHash: contentHash(text),
+        contentHash: contentHash(formatDocument(MODEL, text)),
         dims: DIMS,
       });
     });
@@ -137,7 +138,7 @@ describe('EmbeddingsIndexer (e2e)', () => {
       await indexer.reindex();
 
       expect(fake.calls[0].values).toEqual([
-        'Product 1\n\nDescription of product 1',
+        'search_document: Product 1\n\nDescription of product 1',
       ]);
     });
 
@@ -148,7 +149,34 @@ describe('EmbeddingsIndexer (e2e)', () => {
 
       await indexer.reindex();
 
-      expect(fake.calls[0].values).toEqual(['Plain Mug']);
+      expect(fake.calls[0].values).toEqual(['search_document: Plain Mug']);
+    });
+
+    it('embeds documents with the nomic document prefix', async () => {
+      await seed(db, 3);
+
+      await indexer.reindex();
+
+      const values = fake.calls.flatMap((c) => c.values);
+      expect(values).toHaveLength(3);
+      for (const v of values) expect(v).toMatch(/^search_document: /);
+    });
+
+    it('formatting change re-embeds (hash of unformatted text is stale)', async () => {
+      const [p] = await seed(db, 1);
+      // Row as written before per-model formatting existed.
+      const oldText = 'Product 1\n\nDescription of product 1';
+      await db.insert(productEmbeddings).values({
+        productId: p.id,
+        model: MODEL,
+        contentHash: contentHash(oldText),
+        embedding: vectorFor(oldText),
+      });
+
+      await expect(indexer.reindex()).resolves.toMatchObject({
+        embedded: 1,
+        unchanged: 0,
+      });
     });
 
     it('asks the provider for document embeddings', async () => {
@@ -189,7 +217,7 @@ describe('EmbeddingsIndexer (e2e)', () => {
         unchanged: 2,
       });
       expect(fake.calls.flatMap((c) => c.values)).toEqual([
-        'Product 2\n\nNew description',
+        'search_document: Product 2\n\nNew description',
       ]);
       const [row] = await db
         .select({
@@ -198,7 +226,7 @@ describe('EmbeddingsIndexer (e2e)', () => {
         })
         .from(productEmbeddings)
         .where(eq(productEmbeddings.productId, 2));
-      const newText = 'Product 2\n\nNew description';
+      const newText = 'search_document: Product 2\n\nNew description';
       expect(row.contentHash).toBe(contentHash(newText));
       expect(row.embedding).toEqual(vectorFor(newText));
     });

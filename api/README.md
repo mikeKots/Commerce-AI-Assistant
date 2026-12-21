@@ -113,6 +113,10 @@ npm run embeddings:reindex   # embeds new/changed products only
   the `locks` table (`@nestjs/locks` with a Postgres store), no Redis needed.
 - Vectors are stored per model (`product_embeddings.model`). Switching
   provider needs a reindex; old vectors stay and are ignored.
+- Models trained with task prefixes get them: `nomic-embed-text` embeds
+  products as `search_document: …` and queries as `search_query: …`.
+  The content hash covers the prefixed text, so changing a model's prefix
+  re-embeds everything on the next run (once, automatically).
 - `voyage-4` and `nomic-embed-text` have HNSW indexes. Another model works,
   but scans all its vectors (fine for small catalogs); add a partial index
   in a migration for large ones.

@@ -11,6 +11,7 @@ import {
 import type { ListProductsQuery } from './products.schemas.js';
 import { AiEmbeddingModels, AiService } from '@nestjs/ai'; // value imports: DI tokens, NOT `import type`
 import { defaultModelId } from '../embeddings/default-model-id.js';
+import { formatQuery } from '../embeddings/model-format.js';
 import { productEmbeddings } from '../embeddings/product-embeddings.schema.js';
 
 export type Page<T> = { items: T[]; nextCursor: number | null };
@@ -46,7 +47,7 @@ export class ProductsService {
     let vector: number[];
     try {
       const { embedding } = await this.ai.embed({
-        value: q,
+        value: formatQuery(model, q),
         // Voyage embeds queries differently from documents; others ignore it.
         providerOptions: { voyage: { inputType: 'query' } },
       });
