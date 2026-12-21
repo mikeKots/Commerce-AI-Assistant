@@ -12,6 +12,7 @@ import { envSchema } from '../src/config/env.schema.js';
 import { DRIZZLE, PG_POOL } from '../src/database/database.constants.js';
 import { DatabaseModule } from '../src/database/database.module.js';
 import { productEmbeddings } from '../src/embeddings/product-embeddings.schema.js';
+import { QueryEmbeddingCache } from '../src/embeddings/query-embedding-cache.js';
 import { products } from '../src/products/products.schema.js';
 import { ProductsModule } from '../src/products/products.module.js';
 import { ProductsService } from '../src/products/products.service.js';
@@ -40,12 +41,13 @@ function spread(seed: number): number[] {
   });
 }
 
-// Query text → vector the fake provider returns. 'boom' = provider error.
+// Normalized (lowercase) query text → vector the fake provider returns.
+// 'boom' = provider error.
 const QUERY_VECTORS: Record<string, number[]> = {
   'keep me warm': axis(0),
   blue: axis(0),
   zzz: axis(0),
-  MB03: axis(5),
+  mb03: axis(5),
   budget: spread(0),
 };
 
@@ -165,6 +167,43 @@ describe('ProductsService.search hybrid (e2e)', () => {
     await resetDb(db);
     fake.calls.length = 0;
     captured.length = 0;
+    // Each test counts provider calls from zero.
+    moduleRef.get(QueryEmbeddingCache).clear();
+  });
+
+  describe('query embedding cache', () => {
+    it('same query twice embeds once (trimmed, case and spaces ignored)', async () => {
+      await service.search('Keep  me warm', 10);
+      await service.search('  keep me WARM ', 10);
+
+      expect(fake.calls.map((c) => c.values)).toEqual([
+        ['search_query: keep me warm'],
+      ]);
+    });
+
+    it('a cached query still returns vector matches', async () => {
+      await addProduct('COAT-1', 'Wool Coat', axis(0));
+      await service.search('keep me warm', 10);
+
+      expect(skus(await service.search('keep me warm', 10))).toEqual([
+        'COAT-1',
+      ]);
+      expect(fake.calls).toHaveLength(1);
+    });
+
+    it('provider error is not cached', async () => {
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => {});
+      try {
+        await service.search('boom', 10);
+        await service.search('boom', 10);
+      } finally {
+        warn.mockRestore();
+      }
+
+      expect(fake.calls).toHaveLength(2);
+    });
   });
 
   describe('relevance threshold (VECTOR_MAX_DISTANCE)', () => {
