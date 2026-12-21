@@ -28,3 +28,9 @@ export const searchProductsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(10),
 });
 export type SearchProductsQuery = z.infer<typeof searchProductsQuerySchema>;
+
+export const suggestProductsQuerySchema = z.object({
+  q: z.string().trim().min(1).max(100),
+  limit: z.coerce.number().int().min(1).max(10).default(5),
+});
+export type SuggestProductsQuery = z.infer<typeof suggestProductsQuerySchema>;

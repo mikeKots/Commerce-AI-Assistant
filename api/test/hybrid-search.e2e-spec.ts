@@ -171,6 +171,13 @@ describe('ProductsService.search hybrid (e2e)', () => {
     moduleRef.get(QueryEmbeddingCache).clear();
   });
 
+  it('suggest never calls the embedding provider', async () => {
+    await addProduct('COAT-1', 'Wool Coat', axis(0));
+
+    expect(skus(await service.suggest('wool', 5))).toEqual(['COAT-1']);
+    expect(fake.calls).toHaveLength(0);
+  });
+
   describe('query embedding cache', () => {
     it('same query twice embeds once (trimmed, case and spaces ignored)', async () => {
       await service.search('Keep  me warm', 10);

@@ -89,6 +89,13 @@ describe('Rate limiting (e2e)', () => {
     await read().expect(429);
   });
 
+  it('suggest counts against the default limit, not paid', async () => {
+    const suggest = () => request(server()).get('/products/suggest?q=bag');
+    expect(await statuses(PAID_LIMIT + 1, suggest)).toEqual(
+      Array(PAID_LIMIT + 1).fill(200),
+    );
+  });
+
   it('non-paid route sends no paid headers', async () => {
     const res = await read();
     expect(res.headers['x-ratelimit-limit-paid']).toBeUndefined();

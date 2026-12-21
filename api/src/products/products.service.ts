@@ -25,6 +25,8 @@ const RRF_K = 60;
 // How many top results each list (full-text, vector) gives to the merge.
 // Must be >= max `limit` (50 in searchProductsQuerySchema).
 const CANDIDATES = 50;
+// pg_trgm word similarity a name needs to be suggested (0..1).
+const WORD_SIMILARITY = 0.5;
 
 @Injectable()
 export class ProductsService {
@@ -77,6 +79,31 @@ export class ProductsService {
       }
     }
     return this.hybridSearch(q, vector, model, limit, maxPriceCents);
+  }
+
+  // As-you-type suggestions: SKU prefix matches first, then names by
+  // trigram word similarity (prefixes and typos: "runni", "parca").
+  // Never calls the embedding provider.
+  async suggest(q: string, limit: number): Promise<Product[]> {
+    // Escape LIKE wildcards so "%" and "_" match themselves.
+    const skuPrefix = q.toLowerCase().replace(/[\\%_]/g, '\\$&') + '%';
+    const skuMatch = sql`lower(${products.sku}) like ${skuPrefix}`;
+    return this.db.transaction(async (tx) => {
+      // Default 0.6 misses one-letter typos in short words ("parca" = 0.5).
+      await tx.execute(
+        sql`set local pg_trgm.word_similarity_threshold = ${sql.raw(String(WORD_SIMILARITY))}`,
+      );
+      return tx
+        .select(productColumns)
+        .from(products)
+        .where(sql`${skuMatch} or ${q} <% ${products.name}`)
+        .orderBy(
+          sql`${skuMatch} desc`,
+          sql`word_similarity(${q}, ${products.name}) desc`,
+          asc(products.id),
+        )
+        .limit(limit);
+    });
   }
 
   private async hybridSearch(

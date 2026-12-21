@@ -98,6 +98,21 @@ call. Queries are normalized first (trimmed, spaces collapsed, lowercased):
 `Winter Coat` and ` winter  coat` share one entry. Failed calls are not
 cached.
 
+### Suggest vs search
+
+`GET /products/suggest?q=<text>&limit=<1–10, default 5>` is for typing:
+call it on every keystroke, call `/products/search` on Enter.
+
+|                | `/suggest`                                                                 | `/search`                         |
+| -------------- | -------------------------------------------------------------------------- | --------------------------------- |
+| matches        | SKU prefix (`mb0` → `MB03`), then name words with typos (`runni`, `parca`) | words, SKUs and meaning (vectors) |
+| provider calls | none                                                                       | one embedding per new query       |
+| rate limit     | `default` only                                                             | `default` + `paid`                |
+
+Suggest uses `pg_trgm` word similarity on the name (≥ 0.5) and a
+case-insensitive SKU prefix; both are indexed. It only knows words that are
+in the name: `something warm` finds nothing there, `/search` finds coats.
+
 ### Set up vector search
 
 Local and free, with Ollama:
@@ -265,17 +280,18 @@ claude mcp add --transport http shop http://localhost:3000/mcp \
 
 ## API
 
-| Method   | Path               | Auth         | Success          | Errors                                                  |
-| -------- | ------------------ | ------------ | ---------------- | ------------------------------------------------------- |
-| `GET`    | `/health`          | —            | 200              | 503 when the database is down                           |
-| `GET`    | `/products`        | optional key | 200, one page    | 400 invalid `limit` / `after`, 401 bad key              |
-| `GET`    | `/products/search` | optional key | 200, ranked list | 400 empty or too long `q`, invalid `limit`, 401 bad key |
-| `GET`    | `/products/:id`    | optional key | 200              | 401 bad key, 404                                        |
-| `POST`   | `/agent/chat`      | optional key | 200, SSE stream  | 400 invalid messages, 401 bad key, 429, 503 agent off   |
-| `POST`   | `/mcp`             | optional key | 200, JSON-RPC    | 401 bad key; tool errors inside the result              |
-| `POST`   | `/products`        | key          | 201, the product | 400 invalid body, 401, 409 duplicate                    |
-| `PATCH`  | `/products/:id`    | key          | 200              | 400 empty or invalid body, 401, 404, 409                |
-| `DELETE` | `/products/:id`    | key          | 204              | 401, 404                                                |
+| Method   | Path                | Auth         | Success                              | Errors                                                  |
+| -------- | ------------------- | ------------ | ------------------------------------ | ------------------------------------------------------- |
+| `GET`    | `/health`           | —            | 200                                  | 503 when the database is down                           |
+| `GET`    | `/products`         | optional key | 200, one page                        | 400 invalid `limit` / `after`, 401 bad key              |
+| `GET`    | `/products/suggest` | optional key | 200, up to `limit` (≤ 10, default 5) | 400 empty or too long `q`, invalid `limit`, 401 bad key |
+| `GET`    | `/products/search`  | optional key | 200, ranked list                     | 400 empty or too long `q`, invalid `limit`, 401 bad key |
+| `GET`    | `/products/:id`     | optional key | 200                                  | 401 bad key, 404                                        |
+| `POST`   | `/agent/chat`       | optional key | 200, SSE stream                      | 400 invalid messages, 401 bad key, 429, 503 agent off   |
+| `POST`   | `/mcp`              | optional key | 200, JSON-RPC                        | 401 bad key; tool errors inside the result              |
+| `POST`   | `/products`         | key          | 201, the product                     | 400 invalid body, 401, 409 duplicate                    |
+| `PATCH`  | `/products/:id`     | key          | 200                                  | 400 empty or invalid body, 401, 404, 409                |
+| `DELETE` | `/products/:id`     | key          | 204                                  | 401, 404                                                |
 
 Product body: `sku` (string), `name` (string), `priceCents` (integer cents,
 ≥ 0), `description` (optional, ≤ 5000 chars). `PATCH` accepts any subset,
@@ -315,8 +331,9 @@ npm run db:migrate
 - Invariants (non-blank names, non-negative price, unique SKU) are database
   constraints, not only request validation, so imports and scripts that
   bypass HTTP cannot write invalid data.
-- The database must allow `CREATE EXTENSION vector` (the first migrations
-  enable pgvector). The `pgvector/pgvector` image does.
+- The database must allow `CREATE EXTENSION vector` and `pg_trgm`
+  (migrations enable both). The `pgvector/pgvector` image does; `pg_trgm`
+  ships with PostgreSQL.
 - Review generated SQL for operations that lock or rewrite large tables
   before applying it to a database with real data.
 

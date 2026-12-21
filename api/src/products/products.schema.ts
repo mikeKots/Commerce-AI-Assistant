@@ -40,6 +40,13 @@ export const products = pgTable(
     check('price_cents_non_negative', sql`${t.priceCents} >= 0`),
     check('products_name_not_blank', sql`length(trim(${t.name})) > 0`),
     index('products_search_idx').using('gin', t.search),
+    // /products/suggest: typo-tolerant word prefixes on name (pg_trgm
+    // lowercases by itself) and case-insensitive SKU prefixes (LIKE 'x%').
+    index('products_name_trgm_idx').using('gin', sql`${t.name} gin_trgm_ops`),
+    index('products_sku_lower_idx').using(
+      'btree',
+      sql`lower(${t.sku}) text_pattern_ops`,
+    ),
   ],
 );
 
