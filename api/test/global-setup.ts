@@ -15,6 +15,8 @@ export default async function setup() {
   // as they grow. rate-limit.e2e-spec.ts sets its own low limits.
   process.env.RATE_LIMIT_PER_MINUTE = '100000';
   process.env.PAID_RATE_LIMIT_PER_MINUTE = '100000';
+  // No relevance threshold from api/.env; hybrid-search.e2e-spec.ts sets its own.
+  process.env.VECTOR_MAX_DISTANCE = '';
   // No background reindex racing the tests; reindex-job.e2e-spec.ts sets its own.
   process.env.REINDEX_CRON = '';
   // CI passes DATABASE_URL directly; locally it comes from .env.test.

@@ -1,5 +1,6 @@
 import { ProductsService } from './products.service.js';
 import { Test } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import { DRIZZLE } from '../database/database.constants.js';
 import type { Product } from './products.schema.js';
 
@@ -17,7 +18,11 @@ describe('ProductsService.list', () => {
   beforeEach(async () => {
     vi.clearAllMocks(); // clear mocks but not a mockReturnThis
     const module = await Test.createTestingModule({
-      providers: [ProductsService, { provide: DRIZZLE, useValue: db }],
+      providers: [
+        ProductsService,
+        { provide: DRIZZLE, useValue: db },
+        { provide: ConfigService, useValue: { get: vi.fn() } },
+      ],
     }).compile();
     service = module.get(ProductsService);
   });

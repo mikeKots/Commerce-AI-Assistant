@@ -18,6 +18,12 @@ export const envSchema = z.object({
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(100),
   // Stricter limit for routes that call a paid AI provider (search embeds every query).
   PAID_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(20),
+  // Max cosine distance for vector matches (0 < x < 2); overrides the
+  // built-in per-model value. Empty/unset = built-in (none for most models).
+  VECTOR_MAX_DISTANCE: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().gt(0).lt(2).optional(),
+  ),
   // When to embed new/changed products (cron, server time zone). Empty = off
   // (CLI-only). A typo fails startup instead of silently never running.
   REINDEX_CRON: z

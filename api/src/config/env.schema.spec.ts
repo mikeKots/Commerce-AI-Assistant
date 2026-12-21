@@ -29,3 +29,23 @@ describe('envSchema REINDEX_CRON', () => {
     },
   );
 });
+
+describe('envSchema VECTOR_MAX_DISTANCE', () => {
+  it.each([
+    ['absent', undefined, undefined],
+    ['empty = absent', '', undefined],
+    ['a cosine distance', '0.45', 0.45],
+  ])('%s', (_, value, expected) => {
+    expect(
+      envSchema.parse({ ...base, VECTOR_MAX_DISTANCE: value })
+        .VECTOR_MAX_DISTANCE,
+    ).toBe(expected);
+  });
+
+  // Cosine distance is 0..2: anything else is a typo, so startup fails.
+  it.each([['-1'], ['0'], ['abc'], ['2'], ['3']])('rejects %j', (value) => {
+    expect(
+      envSchema.safeParse({ ...base, VECTOR_MAX_DISTANCE: value }).success,
+    ).toBe(false);
+  });
+});

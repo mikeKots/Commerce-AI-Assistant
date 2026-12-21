@@ -12,6 +12,9 @@ import type { ListProductsQuery } from './products.schemas.js';
 import { AiEmbeddingModels, AiService } from '@nestjs/ai'; // value imports: DI tokens, NOT `import type`
 import { defaultModelId } from '../embeddings/default-model-id.js';
 import { formatQuery } from '../embeddings/model-format.js';
+import { maxVectorDistance } from '../embeddings/vector-threshold.js';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '../config/env.schema.js';
 import { productEmbeddings } from '../embeddings/product-embeddings.schema.js';
 
 export type Page<T> = { items: T[]; nextCursor: number | null };
@@ -25,14 +28,20 @@ const CANDIDATES = 50;
 @Injectable()
 export class ProductsService {
   private readonly logger = new Logger(ProductsService.name);
+  private readonly maxDistanceOverride: number | undefined;
 
   constructor(
     @Inject(DRIZZLE) private readonly db: NodePgDatabase,
+    config: ConfigService<Env, true>,
     // Both undefined when no embedding provider is configured
     // (AiModule not registered) → search is full-text only.
     @Optional() private readonly ai?: AiService,
     @Optional() private readonly models?: AiEmbeddingModels,
-  ) {}
+  ) {
+    this.maxDistanceOverride = config.get('VECTOR_MAX_DISTANCE', {
+      infer: true,
+    });
+  }
 
   // maxPriceCents: a hard budget filter in SQL, so the agent can't suggest
   // products over budget however the model words its answer.
@@ -71,6 +80,10 @@ export class ProductsService {
       maxPriceCents === undefined
         ? sql`true`
         : sql`${products.priceCents} <= ${maxPriceCents}`;
+    // Only the vector list is cut: full-text matches are always relevant.
+    const maxDist = maxVectorDistance(model, this.maxDistanceOverride);
+    const withinDistance =
+      maxDist === null ? sql`true` : sql`dist <= ${maxDist}`;
     const tsq = sql`(websearch_to_tsquery('english', ${q})
                   || websearch_to_tsquery('simple', ${q}))`;
 
@@ -116,6 +129,8 @@ export class ProductsService {
             order by dist
             limit ${CANDIDATES}
           ) nearest
+          -- After the index scan + limit, so HNSW is still used.
+          where ${withinDistance}
         )
         select coalesce(fts.id, vec.id) as id,
                coalesce(1.0 / (${RRF_K} + fts.rank), 0)
