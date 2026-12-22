@@ -186,7 +186,8 @@ vertical traps. 2026-12-22, Ollama on a laptop.
 - Budgets were kept 10/10, no vertical trap leaked (10/10).
 - Translating foreign queries to English first (`--translate`, `qwen3:8b`)
   raises foreign recall to 44.6 with either model, at ~0.6 s and one LLM
-  call per foreign query. Not built into `/search` (yet).
+  call per foreign query. Not built into `/search`: `bge-m3` already
+  handles foreign queries without the extra latency and cost.
 - Speed on 100,000 products (synthetic `bge-m3` vectors, 500 queries):
   hybrid p95 69 ms including the embedding call, full-text only p95 132 ms,
   suggest p95 81 ms; as-you-type prefixes (`b`, `bl`, `bla`, …) ≤ 51 ms in
@@ -420,6 +421,25 @@ Postgres advisory lock: several instances may run it at once, one applies,
 the others wait and find nothing to do.
 
 The app closes connections on `SIGTERM` (shutdown hooks are enabled).
+
+### Docker
+
+`api/Dockerfile` builds the production image: `node:26-slim`, production
+dependencies only (no `drizzle-kit`, test or build tools), `NODE_ENV=production`,
+runs as the unprivileged `node` user, `node dist/main.js` as PID 1 so
+`SIGTERM` reaches the app. `.dockerignore` keeps `.env*` and local data out.
+
+```bash
+cd api && docker build -t commerce-ai-assistant .
+# release step, before the new version starts (safe to run on several hosts):
+docker run --rm -e DATABASE_URL=… commerce-ai-assistant node dist/database/migrate.js
+docker run -p 3000:3000 -e DATABASE_URL=… commerce-ai-assistant
+```
+
+CI (`docker` job) builds the image on every PR and smoke-tests it against a
+fresh Postgres: migrations from the image, `/health`, exit code 0 after
+`SIGTERM`. On `main`, after `api` and `e2e` pass, it pushes
+`ghcr.io/<owner>/<repo>:sha-<commit>` and `:latest`.
 
 > **Known limitations** (tracked for the deploy stage):
 >

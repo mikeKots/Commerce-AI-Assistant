@@ -20,7 +20,7 @@ Magento is the first, with Shopify and WooCommerce planned.
 | Automatic reindex | ✅ done | every 5 min on one instance (Postgres locks); CLI for manual runs    |
 | LLM agent         | 🧪 beta | SSE chat, read-only catalog tools; Claude or OpenAI-compatible; eval |
 | MCP server        | ✅ done | `/mcp` (Streamable HTTP): the agent's tools for any MCP client       |
-| Deploy            | 🔜      | Docker image, migrations as a release step                           |
+| Deploy            | 🚧      | Docker image in GHCR, smoke-tested in CI ✅; hosting next            |
 | Magento adapter   | 🔜      | first catalog source                                                 |
 
 Why hybrid: vector search understands intent (`something warm for winter` →

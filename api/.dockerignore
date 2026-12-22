@@ -1,0 +1,10 @@
+# Build context = api/. Keep secrets, local data and build output out of the
+# image (and out of the layer cache).
+node_modules
+dist
+*.tsbuildinfo
+.env
+.env.*
+.cache
+coverage
+.claude
