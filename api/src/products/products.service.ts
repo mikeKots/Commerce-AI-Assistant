@@ -32,6 +32,14 @@ const WORD_SIMILARITY = 0.5;
 // bge-m3 answers in ~15 ms, ~0.6 s when Ollama has to load it first.
 const QUERY_EMBEDDING_TIMEOUT_MS = 3000;
 
+// The SKU of one size/colour ("WSH12-28-Red") finds its parent product.
+const variantSku = (q: string) =>
+  sql`${products.variantSkus} @> array[lower(${q})]::text[]`;
+const exactSku = (q: string) =>
+  sql`(lower(${products.sku}) = lower(${q}) or ${variantSku(q)})`;
+// Imported rows are read-only here: the next sync would undo the change.
+const manual = eq(products.source, 'manual');
+
 @Injectable()
 export class ProductsService {
   private readonly logger = new Logger(ProductsService.name);
@@ -168,10 +176,10 @@ export class ProductsService {
       const { rows } = await tx.execute<{ id: number; score: number }>(sql`
         with fts as (
           select ${products.id} as id,
-                 lower(${products.sku}) = lower(${q}) as exact_sku,
-                 row_number() over (order by ts_rank(${products.search}, ${tsq}) desc, ${products.id}) as rank
+                 ${exactSku(q)} as exact_sku,
+                 row_number() over (order by ${exactSku(q)} desc, ts_rank(${products.search}, ${tsq}) desc, ${products.id}) as rank
           from ${products}
-          where ${products.search} @@ ${tsq} and ${withinBudget}
+          where (${products.search} @@ ${tsq} or ${variantSku(q)}) and ${withinBudget}
           order by rank
           limit ${CANDIDATES}
         ),
@@ -235,13 +243,14 @@ export class ProductsService {
       .from(products)
       .where(
         and(
-          sql`${products.search} @@ ${query}`,
+          sql`(${products.search} @@ ${query} or ${variantSku(q)})`,
           maxPriceCents === undefined
             ? undefined
             : lte(products.priceCents, maxPriceCents),
         ),
       )
       .orderBy(
+        sql`${exactSku(q)} desc`,
         sql`ts_rank(${products.search}, ${query}) desc`,
         asc(products.id), // tie-break: equal rank → stable order
       )
@@ -281,6 +290,7 @@ export class ProductsService {
     return row ?? null;
   }
 
+  // null = not found or imported; findById tells which.
   async update(
     id: number,
     changes: Partial<NewProduct>,
@@ -288,7 +298,7 @@ export class ProductsService {
     const [row] = await this.db
       .update(products)
       .set(changes)
-      .where(eq(products.id, id))
+      .where(and(eq(products.id, id), manual))
       .returning(productColumns);
     return row ?? null;
   }
@@ -296,7 +306,7 @@ export class ProductsService {
   async remove(id: number): Promise<boolean> {
     const deleted = await this.db
       .delete(products)
-      .where(eq(products.id, id))
+      .where(and(eq(products.id, id), manual))
       .returning({ id: products.id });
     return deleted.length > 0;
   }

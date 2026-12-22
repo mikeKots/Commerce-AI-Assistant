@@ -4,6 +4,7 @@ import { Locks, LockNotAcquiredError } from '@nestjs/locks';
 // This process only runs one reindex: never start the schedule here.
 // Set before AppModule is imported (ConfigModule reads env at import).
 process.env.REINDEX_CRON = '';
+process.env.CATALOG_SYNC_CRON = '';
 const { AppModule } = await import('../app.module.js');
 const { EmbeddingsIndexer } = await import('./embeddings-indexer.js');
 const { REINDEX_LOCK_KEY } = await import('./reindex.job.js');

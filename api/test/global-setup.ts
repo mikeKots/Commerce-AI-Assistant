@@ -19,6 +19,8 @@ export default async function setup() {
   process.env.VECTOR_MAX_DISTANCE = '';
   // No background reindex racing the tests; reindex-job.e2e-spec.ts sets its own.
   process.env.REINDEX_CRON = '';
+  process.env.CATALOG_SYNC_CRON = '';
+  process.env.MAGENTO_URL = '';
   // CI passes DATABASE_URL directly; locally it comes from .env.test.
   if (!process.env.DATABASE_URL && existsSync('.env.test')) {
     process.loadEnvFile('.env.test');

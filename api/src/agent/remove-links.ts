@@ -2,8 +2,8 @@ import { wrapLanguageModel, type LanguageModelMiddleware } from 'ai';
 
 // Product text is written by other people and can talk the model into sending
 // a shopper to a fake payment page; the instructions alone don't stop that.
-// The catalog has no product URLs, so no link in an answer is legitimate.
-// shortcut: removes every link; allow the store's own domain once products have URLs.
+// No link in the model's text is legitimate: real product links are the `url`
+// field of the tool results, which come from the database.
 const REPLACEMENT = '[link removed]';
 
 // None of these can be inside a match, so text can be cleaned piece by piece

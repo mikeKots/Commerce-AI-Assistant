@@ -25,11 +25,13 @@
     "db:migrate": "nest build && node dist/database/migrate.js",
     "db:migrate:prod": "node dist/database/migrate.js",
     "db:seed": "nest build && node dist/database/seed/seed.js",
+    "catalog:sync": "nest build && node dist/catalog/sync.cli.js",
     "embeddings:reindex": "nest build && node dist/embeddings/reindex.js",
     "api-key:create": "nest build && node dist/auth/api-key.cli.js create",
     "api-key:revoke": "nest build && node dist/auth/api-key.cli.js revoke",
     "agent:eval": "nest build && node dist/agent/eval.js",
     "eval:data": "nest build && node dist/eval/esci-load.js",
+    "search:compare": "nest build && node dist/eval/magento-compare.js",
     "search:eval": "nest build && node dist/eval/search-eval.js"
   },
   "dependencies": {

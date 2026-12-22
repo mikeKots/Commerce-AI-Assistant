@@ -1,6 +1,9 @@
 # Catalog sources: Magento and Shopify
 
-Status: draft, waiting for approval.
+Status: approved, then built smaller (2026-12-22). One store per installation, set
+by `MAGENTO_URL`; no `stores` table, no `X-Store`, no Shopify. SKU stays the unique
+key, prices stay `integer`. Sync rules and variant SKUs are as described here.
+What exists: [api/README](../../../api/README.md#catalog-import).
 
 ## Why
 

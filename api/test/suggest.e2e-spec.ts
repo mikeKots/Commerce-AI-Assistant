@@ -96,13 +96,19 @@ describe('GET /products/suggest (e2e)', () => {
     const res = await suggest('parka').expect(200);
     expect(Object.keys(res.body[0]).sort()).toEqual(
       [
+        'attributes',
         'createdAt',
+        'currency',
         'description',
         'id',
+        'imageUrl',
+        'inStock',
         'name',
         'priceCents',
         'sku',
+        'source',
         'updatedAt',
+        'url',
       ].sort(),
     );
   });
