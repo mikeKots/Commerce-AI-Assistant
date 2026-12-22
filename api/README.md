@@ -365,9 +365,11 @@ curl -N localhost:3000/agent/chat -H 'content-type: application/json' \
 - Provider: `ANTHROPIC_API_KEY` wins, else `CHAT_URL`; with neither the
   endpoint answers `503`. Local models run with reasoning off (qwen3: ~0.4 s
   instead of ~30 s per step).
-- Limits: at most 5 model calls per request, 1024 output tokens, 20 messages
-  of up to 2000 characters; no `system` messages from the client. Counted
-  by the `paid` rate limit.
+- Limits: at most 5 model calls per request, 1024 output tokens, 20 messages,
+  2000 characters per user message, 20,000 per chat; the last message must
+  be from the user. Counted by the `paid` rate limit.
+- Only text from the client reaches the model: `system` messages are refused,
+  file, tool and reasoning parts are dropped (`useChat` may send them).
 - Budgets are enforced in SQL, not left to the model: `search_products`
   takes `maxPriceCents` and filters both the full-text and the vector list
   (pgvector iterative scan, so cheap matches behind expensive nearer ones are

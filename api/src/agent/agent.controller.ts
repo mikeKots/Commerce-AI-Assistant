@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { AiModels, AiService } from '@nestjs/ai'; // value imports: DI tokens
 import { Authenticate } from '@nestjs/authentication';
-import { convertToModelMessages, type UIMessage } from 'ai';
+import { convertToModelMessages } from 'ai';
 import type { Request, Response } from 'express';
 import { SpendGuard } from '../usage/spend-guard.js'; // value import: DI token
 import { PaidProviderCall } from '../rate-limit/paid-provider-call.decorator.js';
@@ -47,9 +47,7 @@ export class AgentController {
           : 'Agent is unavailable: spend tracking is down',
       );
     }
-    const messages = await convertToModelMessages(
-      body.messages as unknown as UIMessage[],
-    );
+    const messages = await convertToModelMessages(body.messages);
     await this.ai
       .streamText({ ...agentOptions(messages), caller: { request } })
       .pipeUIMessageStreamToResponse(response);
