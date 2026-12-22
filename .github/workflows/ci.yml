@@ -142,6 +142,17 @@ jobs:
             docker stop -t 10 app
             test "$(docker inspect app --format '{{.State.ExitCode}}')" = 0 || { docker logs app; exit 1; }
 
+        # Same image, the way a self-hosted install starts it.
+        - name: Smoke test docker-compose.prod.yml
+          env:
+            POSTGRES_PASSWORD: ci
+            COMPOSE_FILE: docker-compose.prod.yml
+          run: |
+            docker tag commerce-ai-assistant:ci commerce-ai-assistant:latest
+            docker compose up -d --no-build --wait --wait-timeout 90 || { docker compose logs; exit 1; }
+            curl -sf localhost:3000/health | tee /dev/stderr | grep -q '"status":"ok"'
+            docker compose down -v
+
         - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
           uses: docker/login-action@v3
           with:

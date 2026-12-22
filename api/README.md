@@ -237,6 +237,10 @@ true })` makes the key optional (product reads); `@Public()` skips auth
   entirely (`/`, `/health`). A new endpoint needs a key unless marked.
 - The `cas_` prefix lets secret scanners (e.g. GitHub push protection) spot
   leaked keys.
+- Safe with several instances: every request checks the key in Postgres, so a
+  revoke applies on all instances at once and survives a restart. The startup
+  log line `AuthenticationStorage: in-memory stores` is about sessions, MFA and
+  similar features this app does not use.
 
 ## Rate limiting
 
@@ -519,6 +523,48 @@ the others wait and find nothing to do.
 
 The app closes connections on `SIGTERM` (shutdown hooks are enabled).
 
+### Self-host with Docker Compose
+
+One machine, e.g. the store's own server. Needs Docker Compose 2.24+; run from
+the repository root:
+
+```bash
+cp .env.example .env   # set POSTGRES_PASSWORD (openssl rand -hex 24)
+docker compose -f docker-compose.prod.yml up -d --build --wait
+curl localhost:3000/health
+```
+
+It starts Postgres, applies migrations, then starts the API; if a migration
+fails, the API does not start. The catalog is empty at first. Issue a key for
+the integration that fills it:
+
+```bash
+docker compose -f docker-compose.prod.yml exec api node dist/auth/api-key.cli.js create my-store
+```
+
+- Settings go in the root `.env` (any variable from
+  [Configuration](#configuration)); run `up` again to apply them.
+  `DATABASE_URL`, `PORT` and `NODE_ENV` are set by the compose file.
+- The API listens on `127.0.0.1:3000` only, over plain HTTP. For browsers, put
+  it behind the store's web server with HTTPS. `API_LISTEN` changes the
+  address; a store running in its own containers can join the
+  `commerce-ai-assistant_default` network and call `http://api:3000`.
+- Postgres has no published port. Its password is fixed when the data volume
+  is first created: editing `.env` later does not change it.
+- Update: back up, `git pull`, then the same `up` command. Migrations run
+  before the new API starts.
+- Backup: `docker compose -f docker-compose.prod.yml exec -T db pg_dump -U app shop > backup.sql`.
+- `down` keeps the data; `down -v` deletes it.
+
+Meaning-based search without a paid provider: uncomment the two Ollama lines in
+`.env`, run `up` again, then download the model once (about 1.2 GB):
+
+```bash
+docker compose -f docker-compose.prod.yml exec ollama ollama pull bge-m3
+```
+
+Products are embedded on the next scheduled reindex (5 minutes by default).
+
 ### Docker
 
 `api/Dockerfile` builds the production image: `node:26-slim`, production
@@ -535,7 +581,7 @@ docker run -p 3000:3000 -e DATABASE_URL=… commerce-ai-assistant
 
 CI (`docker` job) builds the image on every PR and smoke-tests it against a
 fresh Postgres: migrations from the image, `/health`, exit code 0 after
-`SIGTERM`. On `main`, after `api` and `e2e` pass, it pushes
+`SIGTERM`, then a start of `docker-compose.prod.yml`. On `main`, after `api` and `e2e` pass, it pushes
 `ghcr.io/<owner>/<repo>:sha-<commit>` and `:latest`.
 
 > **Known limitations** (tracked for the deploy stage):
