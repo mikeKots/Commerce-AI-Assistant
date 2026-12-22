@@ -73,6 +73,15 @@ describe('selectEmbeddingModel', () => {
     ).toBeUndefined();
   });
 
+  it.each([
+    ['overrides the voyage-4 price', { VOYAGE_API_KEY: 'k' }],
+    ['prices a local model', { EMBEDDINGS_URL: 'http://x/v1' }],
+  ])('EMBEDDINGS_PRICE_INPUT %s', (_, env) => {
+    expect(
+      selectEmbeddingModel({ ...env, EMBEDDINGS_PRICE_INPUT: 0.5 })?.pricing,
+    ).toEqual({ input: 0.5 });
+  });
+
   it('returns null when nothing is configured', () => {
     expect(selectEmbeddingModel({})).toBeNull();
   });

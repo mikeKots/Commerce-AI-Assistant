@@ -1,4 +1,4 @@
-import { envSchema } from './env.schema.js';
+import { envSchema, type Env } from './env.schema.js';
 
 const base = { DATABASE_URL: 'postgres://app:app@localhost:5432/shop' };
 
@@ -47,5 +47,47 @@ describe('envSchema VECTOR_MAX_DISTANCE', () => {
     expect(
       envSchema.safeParse({ ...base, VECTOR_MAX_DISTANCE: value }).success,
     ).toBe(false);
+  });
+});
+
+describe('envSchema spend caps and prices', () => {
+  const caps = ['AGENT_SPEND_CAP_USD_DAILY', 'SEARCH_SPEND_CAP_USD_DAILY'];
+  const prices = [
+    'CHAT_PRICE_INPUT',
+    'CHAT_PRICE_OUTPUT',
+    'CHAT_PRICE_CACHED_INPUT',
+    'EMBEDDINGS_PRICE_INPUT',
+  ];
+  const parse = (name: string, value: string) =>
+    envSchema.safeParse({ ...base, [name]: value });
+
+  it.each([...caps, ...prices])('%s: empty = unset', (name) => {
+    const result = parse(name, '');
+    expect(result.success && result.data[name as keyof Env]).toBeUndefined();
+  });
+
+  it.each(caps)('%s: parses dollars', (name) => {
+    const result = parse(name, '2.5');
+    expect(result.success && result.data[name as keyof Env]).toBe(2.5);
+  });
+
+  // A 0 cap would block every paid call: almost surely a typo.
+  it.each(
+    caps.flatMap((n) => [
+      [n, '0'],
+      [n, '-1'],
+      [n, 'abc'],
+    ]),
+  )('%s rejects %j', (name, value) => {
+    expect(parse(name, value).success).toBe(false);
+  });
+
+  it.each(prices)('%s: 0 is a valid price', (name) => {
+    const result = parse(name, '0');
+    expect(result.success && result.data[name as keyof Env]).toBe(0);
+  });
+
+  it.each(prices)('%s rejects a negative price', (name) => {
+    expect(parse(name, '-0.1').success).toBe(false);
   });
 });

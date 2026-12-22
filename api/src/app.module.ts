@@ -12,6 +12,7 @@ import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { selectEmbeddingModel } from './embeddings/select-embedding-model.js';
 import { selectChatModel } from './agent/select-chat-model.js';
 import type { Env } from './config/env.schema.js';
+import { aiEnv } from './config/ai-env.js';
 import { EmbeddingsModule } from './embeddings/embeddings.module.js';
 import { ReindexJobModule } from './embeddings/reindex-job.module.js';
 import { AgentModule } from './agent/agent.module.js';
@@ -26,20 +27,6 @@ import { usageHooks } from './usage/usage-hooks.js';
 import { UsageMeter } from './usage/usage-meter.js';
 import { UsageModule } from './usage/usage.module.js';
 import { Authenticate } from '@nestjs/authentication';
-
-// Only the provider vars: both selectors ignore everything else.
-function aiEnv(config: ConfigService<Env, true>) {
-  const get = (k: keyof Env) =>
-    config.get(k, { infer: true }) as string | undefined;
-  return {
-    VOYAGE_API_KEY: get('VOYAGE_API_KEY'),
-    EMBEDDINGS_URL: get('EMBEDDINGS_URL'),
-    EMBEDDINGS_MODEL: get('EMBEDDINGS_MODEL'),
-    ANTHROPIC_API_KEY: get('ANTHROPIC_API_KEY'),
-    CHAT_URL: get('CHAT_URL'),
-    CHAT_MODEL: get('CHAT_MODEL'),
-  };
-}
 
 @Module({
   imports: [

@@ -7,13 +7,15 @@ export interface EmbeddingEnv {
   VOYAGE_API_KEY?: string;
   EMBEDDINGS_URL?: string;
   EMBEDDINGS_MODEL?: string;
+  /** USD per 1M tokens; wins over the built-in price. */
+  EMBEDDINGS_PRICE_INPUT?: number;
 }
 
 export interface SelectedEmbeddingModel {
   /** Saved in product_embeddings.model: a new id means re-index. */
   id: string;
   model: EmbeddingModel;
-  /** Absent for local models: they cost nothing. */
+  /** Absent for local models unless priced via env: they cost nothing. */
   pricing?: AiEmbeddingModelPricing;
 }
 
@@ -22,6 +24,8 @@ export interface SelectedEmbeddingModel {
 export function selectEmbeddingModel(
   env: EmbeddingEnv,
 ): SelectedEmbeddingModel | null {
+  const input = env.EMBEDDINGS_PRICE_INPUT;
+  const envPricing = input === undefined ? undefined : { input };
   if (env.VOYAGE_API_KEY) {
     const id = 'voyage-4';
     return {
@@ -29,7 +33,7 @@ export function selectEmbeddingModel(
       model: createVoyage({ apiKey: env.VOYAGE_API_KEY }).embeddingModel(id),
       // USD per 1M tokens, list price checked 2026-12-22 (the free tier of
       // 200M tokens is not modeled).
-      pricing: { input: 0.06 },
+      pricing: envPricing ?? { input: 0.06 },
     };
   }
   if (env.EMBEDDINGS_URL) {
@@ -42,6 +46,7 @@ export function selectEmbeddingModel(
         name: 'local',
         baseURL: env.EMBEDDINGS_URL,
       }).embeddingModel(id),
+      ...(envPricing && { pricing: envPricing }),
     };
   }
   return null;

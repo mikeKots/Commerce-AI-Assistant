@@ -19,6 +19,7 @@ Magento is the first, with Shopify and WooCommerce planned.
 | Rate limiting     | ✅ done | per key or IP; stricter limit on search (paid embedding calls)       |
 | Automatic reindex | ✅ done | every 5 min on one instance (Postgres locks); CLI for manual runs    |
 | Spend visibility  | ✅ done | daily calls, tokens and cost of LLM/embedding calls; `GET /usage`    |
+| Spend cap         | ✅ done | daily USD limits for agent and search; fail closed, search degrades  |
 | LLM agent         | 🧪 beta | SSE chat, read-only catalog tools; Claude or OpenAI-compatible; eval |
 | MCP server        | ✅ done | `/mcp` (Streamable HTTP): the agent's tools for any MCP client       |
 | Deploy            | 🚧      | Docker image in GHCR, smoke-tested in CI ✅; hosting next            |

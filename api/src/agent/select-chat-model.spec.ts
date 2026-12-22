@@ -86,6 +86,48 @@ describe('selectChatModel', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  it('env prices override the built-in Haiku price', () => {
+    expect(
+      selectChatModel({
+        ANTHROPIC_API_KEY: 'k',
+        CHAT_PRICE_INPUT: 1,
+        CHAT_PRICE_OUTPUT: 5,
+      })?.pricing,
+    ).toEqual({ input: 1, output: 5 });
+  });
+
+  it('env prices price a local model, cached input included', () => {
+    expect(
+      selectChatModel({
+        CHAT_URL: 'http://x/v1',
+        CHAT_PRICE_INPUT: 0.2,
+        CHAT_PRICE_OUTPUT: 0.4,
+        CHAT_PRICE_CACHED_INPUT: 0.02,
+      })?.pricing,
+    ).toEqual({ input: 0.2, output: 0.4, cachedInput: 0.02 });
+  });
+
+  it('needs both input and output env prices', () => {
+    expect(
+      selectChatModel({ CHAT_URL: 'http://x/v1', CHAT_PRICE_INPUT: 0.2 })
+        ?.pricing,
+    ).toBeUndefined();
+  });
+
+  it('no price warning when env prices are set', () => {
+    const warn = vi.fn();
+    selectChatModel(
+      {
+        ANTHROPIC_API_KEY: 'k',
+        CHAT_MODEL: 'claude-sonnet-5-5',
+        CHAT_PRICE_INPUT: 2,
+        CHAT_PRICE_OUTPUT: 10,
+      },
+      warn,
+    );
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['nothing set', {}],
     [

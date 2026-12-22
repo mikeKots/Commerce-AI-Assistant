@@ -80,6 +80,41 @@ describe('UsageMeter (e2e)', () => {
     });
   });
 
+  it('a row locked by another transaction times the flush out and keeps the counts', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    meter.record(key, delta);
+    await meter.flush(); // the row exists
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    const locker = await pool.connect();
+    try {
+      await locker.query('begin');
+      await locker.query('select * from provider_usage_daily for update');
+      meter.record(key, delta);
+      const started = Date.now();
+      await meter.flush();
+      expect(Date.now() - started).toBeLessThan(7000);
+      expect(meter.healthy).toBe(false);
+    } finally {
+      await locker.query('rollback');
+      locker.release();
+      await pool.end();
+    }
+
+    await meter.flush();
+    expect(meter.healthy).toBe(true);
+    const [row] = await db.select().from(providerUsageDaily);
+    expect(row.calls).toBe(2);
+  }, 15_000);
+
+  it("sees today's spend written by another instance", async () => {
+    const other = new UsageMeter(db);
+    other.record(key, delta);
+    await other.flush();
+
+    await meter.flush();
+    expect(meter.spentNanoUsd('search')).toBe(600);
+  });
+
   // Shutdown also closes the pool: the last flush has to run before that.
   it('app.close() writes what is still buffered', async () => {
     meter.record(key, delta);

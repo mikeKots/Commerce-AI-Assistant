@@ -16,6 +16,7 @@ import { maxVectorDistance } from '../embeddings/vector-threshold.js';
 import { QueryEmbeddingCache } from '../embeddings/query-embedding-cache.js';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.schema.js';
+import { SpendGuard } from '../usage/spend-guard.js'; // value import: DI token
 import { productEmbeddings } from '../embeddings/product-embeddings.schema.js';
 
 export type Page<T> = { items: T[]; nextCursor: number | null };
@@ -37,6 +38,7 @@ export class ProductsService {
     @Inject(DRIZZLE) private readonly db: NodePgDatabase,
     config: ConfigService<Env, true>,
     private readonly queryCache: QueryEmbeddingCache,
+    private readonly spend: SpendGuard,
     // Both undefined when no embedding provider is configured
     // (AiModule not registered) → search is full-text only.
     @Optional() private readonly ai?: AiService,
@@ -62,6 +64,10 @@ export class ProductsService {
     const key = q.trim().replace(/\s+/g, ' ').toLowerCase();
     let vector = this.queryCache.get(key);
     if (!vector) {
+      // Over the cap (or spend unknown): a cached vector is free, a new one is not.
+      if (this.spend.refusal('search')) {
+        return this.fullTextSearch(q, limit, maxPriceCents);
+      }
       try {
         const { embedding } = await this.ai.embed({
           value: formatQuery(model, key),
