@@ -29,7 +29,8 @@
     "api-key:create": "nest build && node dist/auth/api-key.cli.js create",
     "api-key:revoke": "nest build && node dist/auth/api-key.cli.js revoke",
     "agent:eval": "nest build && node dist/agent/eval.js",
-    "eval:data": "nest build && node dist/eval/esci-load.js"
+    "eval:data": "nest build && node dist/eval/esci-load.js",
+    "search:eval": "nest build && node dist/eval/search-eval.js"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.123",

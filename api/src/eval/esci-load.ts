@@ -13,10 +13,14 @@ import { products } from '../products/products.schema.js';
 import type { NewProduct } from '../products/products.schema.js';
 import { assertEvalDatabase } from './eval-db.js';
 import {
+  CACHE_DIR,
+  judgmentsPath,
   pickQueries,
   rankFor,
   toProduct,
   type EsciProductRow,
+  type Judgment,
+  type Label,
 } from './esci-sample.js';
 
 // CLI: npm run eval:data -- --size 20000 [--queries 500] [--seed 42]
@@ -24,14 +28,6 @@ import {
 // Loads an ESCI subset (Reddy et al. 2022, Apache-2.0) into a *_eval
 // database and writes the matching relevance labels for npm run search:eval.
 
-export type Label = 'E' | 'S' | 'C' | 'I';
-export interface Judgment {
-  queryId: number;
-  query: string;
-  labels: Record<string, Label>; // sku (ASIN) → label
-}
-
-export const CACHE_DIR = join(import.meta.dirname, '../../.cache/esci');
 const SOURCE =
   'https://github.com/amazon-research/esci-code/raw/main/shopping_queries_dataset';
 const FILES = {
@@ -48,10 +44,6 @@ const FILES = {
 // range of decoded strings is alive at a time.
 const ROWS_PER_READ = 100_000;
 const INSERT_BATCH = 1000;
-
-export function judgmentsPath(seed: number, queries: number): string {
-  return join(CACHE_DIR, `judgments-${seed}-${queries}.json`);
-}
 
 async function download(file: { name: string; bytes: number }) {
   const path = join(CACHE_DIR, file.name);
