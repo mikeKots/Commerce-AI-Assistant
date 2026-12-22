@@ -1,6 +1,7 @@
-import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { Module, type OnModuleInit } from '@nestjs/common';
+import { APP_GUARD, HttpAdapterHost } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
+import type { Express } from 'express';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import type { Env } from '../config/env.schema.js';
 import { PAID_PROVIDER_CALL } from './paid-provider-call.decorator.js';
@@ -42,4 +43,17 @@ const MINUTE = 60_000; // ttl is in milliseconds
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
-export class RateLimitModule {}
+export class RateLimitModule implements OnModuleInit {
+  constructor(
+    private readonly adapterHost: HttpAdapterHost,
+    private readonly config: ConfigService<Env, true>,
+  ) {}
+
+  // Makes req.ip (the tracker above) the shopper's IP behind a trusted proxy.
+  // Here, not in main.ts, so e2e apps get it too. No HTTP adapter in the CLIs.
+  onModuleInit() {
+    this.adapterHost.httpAdapter
+      ?.getInstance<Express>()
+      .set('trust proxy', this.config.get('TRUST_PROXY', { infer: true }));
+  }
+}
