@@ -107,12 +107,20 @@ describe('MCP server (e2e)', () => {
     expect(json(res)).toEqual({ error: 'no product with id 999' });
   });
 
-  it('rejects invalid arguments before the tool runs', async () => {
-    const res = await call('get_product', { id: -1 });
+  it.each([
+    ['get_product', { id: -1 }],
+    ['get_product', { id: 2147483648 }],
+    ['search_products', { query: 'a\0b' }],
+    ['search_products', { query: 'coat', maxPriceCents: 2147483648 }],
+  ])(
+    'rejects invalid arguments before the tool runs: %s %j',
+    async (tool, args) => {
+      const res = await call(tool, args);
 
-    expect(res.isError).toBe(true);
-    expect(res.content[0].text).toMatch(/Input validation error/);
-  });
+      expect(res.isError).toBe(true);
+      expect(res.content[0].text).toMatch(/Input validation error/);
+    },
+  );
 
   it('a valid API key is accepted on tool calls', async () => {
     const { key } = await keys.create('e2e');

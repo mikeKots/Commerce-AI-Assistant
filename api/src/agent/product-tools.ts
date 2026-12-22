@@ -3,6 +3,7 @@ import { AgentFunction } from '@nestjs/ai';
 import { Authenticate } from '@nestjs/authentication';
 import { Tool } from '@nestjs/mcp';
 import { z } from 'zod';
+import { dbText, MAX_INT4 } from '../products/products.schemas.js';
 import { ProductsService } from '../products/products.service.js';
 import { PaidProviderCall } from '../rate-limit/paid-provider-call.decorator.js';
 
@@ -13,17 +14,13 @@ const SEARCH = {
     'priceCents is the price in integer cents (4900 = 49.00). ' +
     'When the shopper states a budget, pass it as maxPriceCents.',
   inputSchema: z.object({
-    query: z
-      .string()
-      .trim()
-      .min(1)
-      .max(200)
-      .describe('What the shopper wants, or a SKU'),
+    query: dbText.min(1).max(200).describe('What the shopper wants, or a SKU'),
     limit: z.number().int().min(1).max(10).default(5),
     maxPriceCents: z
       .number()
       .int()
       .min(0)
+      .max(MAX_INT4)
       .optional()
       .describe(
         'Only products at or below this price, in cents (under $30 → 3000)',
@@ -34,7 +31,7 @@ const SEARCH = {
 const GET = {
   name: 'get_product',
   description: 'Get one product by its numeric id (from search_products).',
-  inputSchema: z.object({ id: z.number().int().positive() }),
+  inputSchema: z.object({ id: z.number().int().positive().max(MAX_INT4) }),
 };
 
 // Read-only tools for the agent (@AgentFunction) and MCP clients (@Tool).

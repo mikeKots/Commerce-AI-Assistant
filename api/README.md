@@ -99,8 +99,8 @@ yet) keeps every vector match.
 | `hybrid`             | a provider is configured | full-text + vector                             |
 | `full-text-only`     | no provider              | full-text only, a warning is logged at startup |
 
-If the provider fails on a query (down, rate-limited), that query falls back
-to full-text and logs a warning; it does not return an error.
+If the provider fails on a query (down, rate-limited, no answer within 3 s),
+that query falls back to full-text and logs a warning; it does not return an error.
 
 **Query embedding cache.** The last 1000 query vectors are kept in memory, so
 a repeated query (popular searches, next page, retries) makes no provider
@@ -432,7 +432,7 @@ claude mcp add --transport http shop http://localhost:3000/mcp \
 | `GET`    | `/products`         | optional key | 200, one page                        | 400 invalid `limit` / `after`, 401 bad key              |
 | `GET`    | `/products/suggest` | optional key | 200, up to `limit` (≤ 10, default 5) | 400 empty or too long `q`, invalid `limit`, 401 bad key |
 | `GET`    | `/products/search`  | optional key | 200, ranked list                     | 400 empty or too long `q`, invalid `limit`, 401 bad key |
-| `GET`    | `/products/:id`     | optional key | 200                                  | 401 bad key, 404                                        |
+| `GET`    | `/products/:id`     | optional key | 200                                  | 400 invalid id, 401 bad key, 404                        |
 | `GET`    | `/usage`            | key          | 200, daily totals                    | 400 invalid `days`, 401                                 |
 | `POST`   | `/agent/chat`       | optional key | 200, SSE stream                      | 400 invalid messages, 401 bad key, 429, 503 agent off   |
 | `POST`   | `/mcp`              | optional key | 200, JSON-RPC                        | 401 bad key; tool errors inside the result              |
