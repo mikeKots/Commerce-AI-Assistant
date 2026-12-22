@@ -12,6 +12,7 @@ import { formatUsd } from './format-usd.js';
 import { providerUsageDaily as usage } from './provider-usage.schema.js';
 
 const FLUSH_INTERVAL_MS = 10_000;
+const utcDay = (now: Date) => now.toISOString().slice(0, 10);
 
 export interface UsageKey {
   day: string; // YYYY-MM-DD, UTC
@@ -48,6 +49,12 @@ function add(buffer: Totals, key: UsageKey, delta: UsageDelta): void {
   });
 }
 
+// drizzle's message is the whole query; the cause says what went wrong
+function reasonOf(error: unknown): string {
+  const { message, cause } = error as Error;
+  return (cause as Error)?.message ?? message;
+}
+
 // column = column + the value this statement tried to insert
 const increment = (column: Column) =>
   sql`${column} + ${sql.raw(`excluded.${column.name}`)}`;
@@ -62,10 +69,28 @@ export class UsageMeter implements OnModuleInit, OnApplicationShutdown {
   private running: Promise<void> = Promise.resolve();
   private timer?: NodeJS.Timeout;
   private closing = false;
+  // Today's DB totals per label (all instances), refreshed on every tick.
+  private totals?: {
+    day: string;
+    nanoUsd: Map<string, number>;
+    readAt: number;
+  };
+  private writeFailed = false;
+
+  /** False until totals are read, after a failed write or read, and when a hung flush left them stale: spend unknown. */
+  get healthy(): boolean {
+    return (
+      !!this.totals &&
+      !this.writeFailed &&
+      Date.now() - this.totals.readAt <= 3 * FLUSH_INTERVAL_MS
+    );
+  }
 
   constructor(@Inject(DRIZZLE) private readonly db: NodePgDatabase) {}
 
-  onModuleInit() {
+  // Totals first: the spend cap blocks paid calls until they are known.
+  async onModuleInit() {
+    await this.flush();
     this.timer = setInterval(
       () => void this.flush(),
       FLUSH_INTERVAL_MS,
@@ -87,8 +112,18 @@ export class UsageMeter implements OnModuleInit, OnApplicationShutdown {
   ): void {
     // The day is fixed when the call happens, not when it is written.
     const label = key.label.trim() || 'unlabeled'; // the DB rejects blank
-    const day = now.toISOString().slice(0, 10);
-    add(this.buffer, { ...key, label, day }, delta);
+    add(this.buffer, { ...key, label, day: utcDay(now) }, delta);
+  }
+
+  /** Today's (UTC) spend for a label: all instances' DB total + this one's unflushed calls. */
+  spentNanoUsd(label: string, now = new Date()): number {
+    const day = utcDay(now);
+    let spent =
+      this.totals?.day === day ? (this.totals.nanoUsd.get(label) ?? 0) : 0;
+    for (const { key, delta } of this.buffer.values()) {
+      if (key.day === day && key.label === label) spent += delta.costUsd * 1e9;
+    }
+    return spent;
   }
 
   // One write at a time; never rejects.
@@ -98,6 +133,29 @@ export class UsageMeter implements OnModuleInit, OnApplicationShutdown {
   }
 
   private async write(): Promise<void> {
+    await this.writeBuffer();
+    await this.readTotals();
+  }
+
+  private async readTotals(): Promise<void> {
+    const day = utcDay(new Date());
+    try {
+      const { rows } = await this.db.execute<{ label: string; spent: string }>(
+        sql`select ${usage.label} as label, sum(${usage.costNanoUsd}) as spent
+            from ${usage} where ${usage.day} = ${day} group by ${usage.label}`,
+      );
+      this.totals = {
+        day,
+        nanoUsd: new Map(rows.map((r) => [r.label, Number(r.spent)])),
+        readAt: Date.now(),
+      };
+    } catch (error) {
+      this.totals = undefined;
+      this.logger.warn(`usage totals not read: ${reasonOf(error)}`);
+    }
+  }
+
+  private async writeBuffer(): Promise<void> {
     if (this.buffer.size === 0) return;
     // Swap first: calls recorded during the write go to the next one.
     const batch = this.buffer;
@@ -112,25 +170,29 @@ export class UsageMeter implements OnModuleInit, OnApplicationShutdown {
       costNanoUsd: Math.round(delta.costUsd * 1e9),
     }));
     try {
-      await this.db
-        .insert(usage)
-        .values(rows)
-        .onConflictDoUpdate({
-          target: [usage.day, usage.provider, usage.model, usage.label],
-          set: {
-            calls: increment(usage.calls),
-            inputTokens: increment(usage.inputTokens),
-            outputTokens: increment(usage.outputTokens),
-            costNanoUsd: increment(usage.costNanoUsd),
-          },
-        });
+      await this.db.transaction(async (tx) => {
+        // A hung insert must not stall the meter (and the spend cap) forever.
+        await tx.execute(sql`set local statement_timeout = '5s'`);
+        await tx
+          .insert(usage)
+          .values(rows)
+          .onConflictDoUpdate({
+            target: [usage.day, usage.provider, usage.model, usage.label],
+            set: {
+              calls: increment(usage.calls),
+              inputTokens: increment(usage.inputTokens),
+              outputTokens: increment(usage.outputTokens),
+              costNanoUsd: increment(usage.costNanoUsd),
+            },
+          });
+      });
+      this.writeFailed = false;
     } catch (error) {
+      this.writeFailed = true;
       for (const { key, delta } of batch.values()) {
         add(this.buffer, key, delta);
       }
-      // drizzle's message is the whole query; the cause says what went wrong
-      const { message, cause } = error as Error;
-      const reason = (cause as Error)?.message ?? message;
+      const reason = reasonOf(error);
       if (this.closing) {
         const calls = rows.reduce((sum, r) => sum + r.calls, 0);
         const cost = rows.reduce((sum, r) => sum + r.costNanoUsd, 0);

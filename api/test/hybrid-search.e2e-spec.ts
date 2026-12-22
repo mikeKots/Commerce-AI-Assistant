@@ -65,43 +65,51 @@ async function createModule(opts: {
   fake?: FakeEmbeddingModel;
   captured?: CapturedQuery[];
 }) {
-  return Test.createTestingModule({
-    imports: [
-      ConfigModule.forRoot({ isGlobal: true, validationSchema: envSchema }),
-      DatabaseModule,
-      ...(opts.fake
-        ? [
-            AiModule.forRoot({
-              isGlobal: true,
-              embeddingModels: { default: { model: opts.fake, retry: false } },
-            }),
-          ]
-        : []),
-      ProductsModule,
-    ],
-  })
-    .overrideProvider(PG_POOL)
-    .useFactory({
-      inject: [ConfigService],
-      factory: (config: ConfigService) =>
-        new Pool({
-          connectionString: config.get<string>('DATABASE_URL'),
-          options:
-            '-c enable_seqscan=off -c enable_bitmapscan=off -c enable_sort=off',
-        }),
+  return (
+    Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, validationSchema: envSchema }),
+        DatabaseModule,
+        ...(opts.fake
+          ? [
+              AiModule.forRoot({
+                isGlobal: true,
+                embeddingModels: {
+                  default: { model: opts.fake, retry: false },
+                },
+              }),
+            ]
+          : []),
+        ProductsModule,
+      ],
     })
-    .overrideProvider(DRIZZLE)
-    .useFactory({
-      inject: [PG_POOL],
-      factory: (pool: Pool) =>
-        drizzle({
-          client: pool,
-          logger: {
-            logQuery: (query, params) => opts.captured?.push({ query, params }),
-          },
-        }),
-    })
-    .compile();
+      .overrideProvider(PG_POOL)
+      .useFactory({
+        inject: [ConfigService],
+        factory: (config: ConfigService) =>
+          new Pool({
+            connectionString: config.get<string>('DATABASE_URL'),
+            options:
+              '-c enable_seqscan=off -c enable_bitmapscan=off -c enable_sort=off',
+          }),
+      })
+      .overrideProvider(DRIZZLE)
+      .useFactory({
+        inject: [PG_POOL],
+        factory: (pool: Pool) =>
+          drizzle({
+            client: pool,
+            logger: {
+              logQuery: (query, params) =>
+                opts.captured?.push({ query, params }),
+            },
+          }),
+      })
+      .compile()
+      // init: the usage meter reads today's spend, else the spend cap refuses
+      // every paid embed (fail closed) and search silently goes full-text.
+      .then((m) => m.init())
+  );
 }
 
 async function resetDb(db: NodePgDatabase) {

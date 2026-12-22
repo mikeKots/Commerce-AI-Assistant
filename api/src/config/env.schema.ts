@@ -1,6 +1,17 @@
 import { z } from 'zod';
 import { validateCronExpression } from 'cron';
 
+// Empty string (a copied .env.example) = unset.
+const optionalNumber = (n: z.ZodNumber) =>
+  z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().pipe(n).optional(),
+  );
+// USD per 1M tokens; overrides the built-in price of the selected model.
+const price = () => optionalNumber(z.number().min(0));
+// USD per UTC day, all instances. Unset = no cap.
+const cap = () => optionalNumber(z.number().positive());
+
 export const envSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
@@ -14,6 +25,13 @@ export const envSchema = z.object({
   ANTHROPIC_API_KEY: z.string().optional(),
   CHAT_URL: z.string().optional(),
   CHAT_MODEL: z.string().optional(),
+  CHAT_PRICE_INPUT: price(),
+  CHAT_PRICE_OUTPUT: price(),
+  CHAT_PRICE_CACHED_INPUT: price(),
+  EMBEDDINGS_PRICE_INPUT: price(),
+  // Over cap: the agent answers 503, search falls back to full-text.
+  AGENT_SPEND_CAP_USD_DAILY: cap(),
+  SEARCH_SPEND_CAP_USD_DAILY: cap(),
   // Requests per minute per client (API key, else IP), all routes.
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(100),
   // Stricter limit for routes that call a paid AI provider (search embeds every query).

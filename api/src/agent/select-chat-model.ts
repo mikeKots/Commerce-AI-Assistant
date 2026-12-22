@@ -6,6 +6,17 @@ export interface ChatEnv {
   ANTHROPIC_API_KEY?: string;
   CHAT_URL?: string;
   CHAT_MODEL?: string;
+  CHAT_PRICE_INPUT?: number;
+  CHAT_PRICE_OUTPUT?: number;
+  CHAT_PRICE_CACHED_INPUT?: number;
+}
+
+// Env prices win over the built-in one, for any provider.
+function envPricing(env: ChatEnv) {
+  const { CHAT_PRICE_INPUT: input, CHAT_PRICE_OUTPUT: output } = env;
+  if (input === undefined || output === undefined) return undefined;
+  const cachedInput = env.CHAT_PRICE_CACHED_INPUT;
+  return { input, output, ...(cachedInput !== undefined && { cachedInput }) };
 }
 
 // Priority: Anthropic key > OpenAI-compatible URL (Ollama) > none (agent off).
@@ -24,15 +35,17 @@ export function selectChatModel(
 ): AiModelDefinition | null {
   if (env.ANTHROPIC_API_KEY) {
     const id = env.CHAT_MODEL || DEFAULT_ANTHROPIC_MODEL;
-    const priced = id === DEFAULT_ANTHROPIC_MODEL;
-    if (!priced) {
+    const pricing =
+      envPricing(env) ??
+      (id === DEFAULT_ANTHROPIC_MODEL ? DEFAULT_ANTHROPIC_PRICING : undefined);
+    if (!pricing) {
       warn?.(
         `Chat model "${id}" has no price: /usage shows cost 0 for it; token counts are still recorded`,
       );
     }
     return {
       model: createAnthropic({ apiKey: env.ANTHROPIC_API_KEY })(id),
-      ...(priced && { pricing: DEFAULT_ANTHROPIC_PRICING }),
+      ...(pricing && { pricing }),
     };
   }
   if (env.CHAT_URL) {
@@ -43,6 +56,7 @@ export function selectChatModel(
       // Local reasoning models (qwen3) think for ~30 s per step by default;
       // measured 0.4 s without. Ignored by models that don't reason.
       providerOptions: { local: { reasoningEffort: 'none' } },
+      ...(envPricing(env) && { pricing: envPricing(env) }),
     };
   }
   return null;

@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common';
+import type { SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { UsageMeter } from './usage-meter.js';
 
 const key = { provider: 'voyage', model: 'voyage-4', label: 'search' };
@@ -9,6 +11,12 @@ describe('UsageMeter', () => {
   const onConflictDoUpdate = vi.fn();
   const values = vi.fn(() => ({ onConflictDoUpdate }));
   const insert = vi.fn(() => ({ values }));
+  const txExecute = vi.fn();
+  const transaction = vi.fn((write: (tx: unknown) => Promise<void>) =>
+    write({ execute: txExecute, insert }),
+  );
+  // today's totals read: rows of { label, spent }
+  const execute = vi.fn();
   let meter: UsageMeter;
   let warn: ReturnType<typeof vi.spyOn>;
   // rows passed to the n-th insert
@@ -18,9 +26,102 @@ describe('UsageMeter', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     onConflictDoUpdate.mockReset().mockResolvedValue(undefined);
+    execute.mockReset().mockResolvedValue({ rows: [] });
     vi.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
     warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
-    meter = new UsageMeter({ insert } as unknown as NodePgDatabase);
+    meter = new UsageMeter({
+      transaction,
+      execute,
+    } as unknown as NodePgDatabase);
+  });
+
+  const today = () => new Date();
+  const tomorrow = () => new Date(Date.now() + 86_400_000);
+
+  it("reads today's totals at startup", async () => {
+    execute.mockResolvedValue({ rows: [{ label: 'agent', spent: '1500' }] });
+    await meter.onModuleInit();
+    await meter.onApplicationShutdown(); // stops the timer
+
+    expect(meter.spentNanoUsd('agent')).toBe(1500);
+    expect(meter.spentNanoUsd('search')).toBe(0);
+  });
+
+  it('refreshes totals on a tick with an empty buffer', async () => {
+    // another instance wrote this spend
+    execute.mockResolvedValue({ rows: [{ label: 'search', spent: '700' }] });
+    await meter.flush();
+
+    expect(insert).not.toHaveBeenCalled();
+    expect(meter.spentNanoUsd('search')).toBe(700);
+  });
+
+  it('adds the unflushed buffer to the stored total', async () => {
+    execute.mockResolvedValue({ rows: [{ label: 'search', spent: '1000' }] });
+    await meter.flush();
+    meter.record(key, { ...delta, costUsd: 2e-6 });
+
+    expect(meter.spentNanoUsd('search')).toBe(3000);
+  });
+
+  it('ignores totals of another UTC day', async () => {
+    execute.mockResolvedValue({ rows: [{ label: 'search', spent: '1000' }] });
+    await meter.flush();
+    meter.record(key, { ...delta, costUsd: 1e-6 }, today());
+
+    expect(meter.spentNanoUsd('search', tomorrow())).toBe(0);
+  });
+
+  it('is unhealthy until totals are read', async () => {
+    expect(meter.healthy).toBe(false);
+    await meter.flush();
+    expect(meter.healthy).toBe(true);
+  });
+
+  it('is unhealthy after a failed write and healthy after the next success', async () => {
+    onConflictDoUpdate.mockRejectedValueOnce(new Error('db down'));
+    meter.record(key, delta);
+    await meter.flush();
+    expect(meter.healthy).toBe(false);
+
+    await meter.flush();
+    expect(meter.healthy).toBe(true);
+  });
+
+  // A flush that hangs (pool wait, dead connection) never fails: stale totals
+  // must count as unknown spend, or other instances' spend goes unseen.
+  it('is unhealthy when totals are older than three flush intervals', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      await meter.flush();
+      vi.setSystemTime(Date.now() + 30_000);
+      expect(meter.healthy).toBe(true);
+      vi.setSystemTime(Date.now() + 1);
+      expect(meter.healthy).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('is unhealthy when the totals read fails', async () => {
+    await meter.flush();
+    execute.mockRejectedValueOnce(new Error('db down'));
+    await meter.flush();
+
+    expect(meter.healthy).toBe(false);
+  });
+
+  it('runs the insert in a transaction with a 5s statement timeout', async () => {
+    meter.record(key, delta);
+    await meter.flush();
+
+    const statement = txExecute.mock.calls[0][0] as SQL;
+    expect(new PgDialect().sqlToQuery(statement).sql).toBe(
+      "set local statement_timeout = '5s'",
+    );
+    expect(txExecute.mock.invocationCallOrder[0]).toBeLessThan(
+      insert.mock.invocationCallOrder[0],
+    );
   });
 
   it('sums deltas of the same key into one upsert', async () => {

@@ -1,6 +1,7 @@
 import { ProductsService } from './products.service.js';
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
+import { SpendGuard } from '../usage/spend-guard.js';
 import { QueryEmbeddingCache } from '../embeddings/query-embedding-cache.js';
 import { DRIZZLE } from '../database/database.constants.js';
 import type { Product } from './products.schema.js';
@@ -24,6 +25,7 @@ describe('ProductsService.list', () => {
         { provide: DRIZZLE, useValue: db },
         { provide: ConfigService, useValue: { get: vi.fn() } },
         { provide: QueryEmbeddingCache, useValue: new QueryEmbeddingCache() },
+        { provide: SpendGuard, useValue: { refusal: () => null } },
       ],
     }).compile();
     service = module.get(ProductsService);

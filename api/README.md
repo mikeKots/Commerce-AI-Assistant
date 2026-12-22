@@ -59,6 +59,12 @@ the app refuses to start if one is invalid.
 | `ANTHROPIC_API_KEY`          | no       | —                               | Agent LLM: Claude (`claude-haiku-5-5`). An API key from console.anthropic.com, not a claude.ai subscription |
 | `CHAT_URL`                   | no       | —                               | Agent LLM: any OpenAI-compatible `/v1` endpoint, e.g. Ollama `http://localhost:11434/v1`                    |
 | `CHAT_MODEL`                 | no       | `claude-haiku-5-5` / `qwen3:8b` | Model for the provider above                                                                                |
+| `AGENT_SPEND_CAP_USD_DAILY`  | no       | — (no cap)                      | Daily agent spend limit, USD, all instances; over it `/agent/chat` answers 503. See [Spend cap](#spend-cap) |
+| `SEARCH_SPEND_CAP_USD_DAILY` | no       | — (no cap)                      | Daily search embedding spend limit, USD; over it search is full-text (+ cached queries)                     |
+| `CHAT_PRICE_INPUT`           | no       | built-in                        | Chat model price, USD per 1M input tokens; with `CHAT_PRICE_OUTPUT` overrides the built-in price            |
+| `CHAT_PRICE_OUTPUT`          | no       | built-in                        | Chat model price, USD per 1M output tokens                                                                  |
+| `CHAT_PRICE_CACHED_INPUT`    | no       | `CHAT_PRICE_INPUT`              | Chat model price, USD per 1M cached input tokens                                                            |
+| `EMBEDDINGS_PRICE_INPUT`     | no       | built-in                        | Embedding model price, USD per 1M tokens; overrides the built-in price                                      |
 
 Embedding provider: `VOYAGE_API_KEY` wins if both are set; with neither, the
 app still runs and search is full-text only. Empty values count as unset.
@@ -300,10 +306,44 @@ curl 'localhost:3000/usage?days=7' -H "Authorization: Bearer cas_<id>_<secret>"
   $0.06; `claude-haiku-5-5` $0.10 input, $0.50 output, $0.01 cached input.
   Free tiers are not modeled. Local models cost 0. Another `CHAT_MODEL` on
   Anthropic also shows cost 0 (no price known); its tokens are still counted.
+  `CHAT_PRICE_*` / `EMBEDDINGS_PRICE_INPUT` set or override a price.
 - Counts are summed in memory and written to `provider_usage_daily` every
   10 s and on shutdown, so they show up with that delay. The table grows by a
   few rows a day, not with traffic. Each write also logs one line per row.
 - These are estimates for watching spend; the provider's invoice is the truth.
+
+## Spend cap
+
+Two daily limits (USD, per UTC day, summed over all instances) stop paid
+calls, so a bug or abuse costs at most a known amount a day:
+
+| Variable                     | Over the cap                                                                       |
+| ---------------------------- | ---------------------------------------------------------------------------------- |
+| `AGENT_SPEND_CAP_USD_DAILY`  | `POST /agent/chat` → 503 `Agent is unavailable: daily spend limit reached`         |
+| `SEARCH_SPEND_CAP_USD_DAILY` | search (HTTP, agent and MCP tools) embeds no new query: full-text + cached vectors |
+
+```dotenv
+AGENT_SPEND_CAP_USD_DAILY=5
+SEARCH_SPEND_CAP_USD_DAILY=1
+```
+
+- The caps are independent: an agent over its limit does not degrade search.
+  The agent's search tool does embed under `search`, so agent traffic spends
+  the search budget too.
+- Reindex is counted in `/usage` but never capped (its cost is bounded by the
+  catalog size; blocking it would leave embeddings stale).
+- Fail closed: when usage totals can't be written or read (database down, a
+  write over its 5 s statement timeout, totals older than 30 s because a write
+  hangs), capped paid calls are refused until the next successful write. The
+  agent answers 503 with `Agent is unavailable: spend tracking is down`;
+  search goes full-text. A label without a cap is never refused.
+- Startup checks: a cap set for a model with no price (another `CHAT_MODEL`
+  on Anthropic, a local model) refuses to start, because a $0 model would
+  never reach it; set `CHAT_PRICE_INPUT` + `CHAT_PRICE_OUTPUT` or
+  `EMBEDDINGS_PRICE_INPUT`. A Voyage or Anthropic key without its cap logs a
+  warning. Reaching a cap logs one warning per day.
+- Unset = no cap. There is no default limit: a guessed number could switch off
+  the agent in production by surprise.
 
 ## Shopping agent
 
@@ -523,12 +563,16 @@ fresh Postgres: migrations from the image, `/health`, exit code 0 after
 >   still be billed, and a reindex whose `embedMany` batch fails records
 >   nothing, even for provider requests that had already completed.
 > - A crash (`kill -9`) loses up to 10 s of usage counts.
-> - Prices are hard-coded and may drift from the provider's.
-> - A hung database insert of usage totals delays all later writes (no
->   statement timeout).
-> - Only `voyage-4` and `claude-haiku-5-5` are priced: an OpenAI-compatible
->   URL pointing at a paid host records cost 0; other Anthropic models also
->   record 0 and log a startup warning.
+> - Built-in prices are hard-coded and may drift from the provider's; override
+>   them with `CHAT_PRICE_*` / `EMBEDDINGS_PRICE_INPUT`.
+> - Spend caps can be overshot: requests already running when a cap is
+>   reached finish (an agent answer is at most 5 steps of 1024 output tokens,
+>   and there can be many at once), plus up to about one flush interval
+>   (10 s) of traffic per instance. They are only as accurate as the prices.
+> - Only `voyage-4` and `claude-haiku-5-5` have built-in prices: without
+>   `CHAT_PRICE_*` / `EMBEDDINGS_PRICE_INPUT`, an OpenAI-compatible URL pointing
+>   at a paid host records cost 0; other Anthropic models also record 0 and log
+>   a startup warning.
 > - A usage insert that committed but whose reply was lost is retried and
 >   counted twice (overcount, rare).
 > - Usage of a reindex still running at shutdown is not recorded.
