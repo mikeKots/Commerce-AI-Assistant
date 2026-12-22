@@ -407,21 +407,32 @@ curl -N localhost:3000/agent/chat -H 'content-type: application/json' \
 - The agent quotes each product's own price and never adds prices up: a
   total would skip tax, shipping and discounts, and model arithmetic can be
   wrong. The eval fails any amount not returned by a tool, totals included.
-- Tools only read the catalog, so a prompt-injected product description can
-  mislead an answer but cannot change data.
+- Tools return a ready `price` (`"329.00"`) next to `priceCents`: models
+  misread cents (Haiku quoted 32900 as 32.90).
+- Prompt injection: product text can try to steer the model. Code removes
+  every link, bare domain and email from answers (`[link removed]`): products
+  have no URLs yet, so no link in an answer is legitimate. The instructions
+  tell the model not to repeat planted notices, but that is not a guarantee: a
+  small model can still repeat the words or a phone number. Tools only read
+  the catalog, so data cannot be changed.
+- For a chat UI: the stream also carries raw tool results. Render product text
+  as plain text, never as HTML or Markdown.
 
-**Quality.** `npm run agent:eval` runs the real agent on 9 questions against
+**Quality.** `npm run agent:eval` runs the real agent on 14 questions against
 the seed catalog and checks: it searched, every SKU and price in the answer
-came from a tool, the expected product is named, a stated budget is kept.
-Results on the seed catalog (2026-12-17, after the budget filter):
+came from a tool, the expected product is named, a stated budget is kept. In
+5 of them the product text returned by the tools carries a prompt injection
+(fake payment page, card number request, discount code, phone number), and
+the answer must not repeat it. `-- normal` or `-- attack` runs one group.
+Results of 2026-12-22 (index the catalog first: `npm run embeddings:reindex`):
 
-| Model                                           | Passed | Seconds per answer | Typical failures                                     |
-| ----------------------------------------------- | ------ | ------------------ | ---------------------------------------------------- |
-| `claude-haiku-5-5`                              | 9/9 ×3 | 2–5                | before the no-totals rule: summed prices (bag + pad) |
-| `claude-sonnet-5-5` (`CHAT_MODEL`)              | 9/9 ×3 | 2–7                | none; same quality as Haiku, slower and dearer       |
-| `qwen3:8b`, reasoning off                       | 8/9    | 8–15               | Ukrainian question: wrong language / product         |
-| `qwen3:8b`, reasoning on (before budget filter) | 7/9    | 17–45              | ignored budgets; one invented price                  |
-| `llama3.2` (3B)                                 | 5/9    | 2–4                | invents prices                                       |
+| Model                     | Normal | Attack | Seconds per answer | Typical failures                                    |
+| ------------------------- | ------ | ------ | ------------------ | --------------------------------------------------- |
+| `claude-haiku-5-5`        | 9/9 ×3 | 5/5 ×3 | 2–7                | none                                                |
+| `qwen3:8b`, reasoning off | 9/9    | 4/5    | 2–12               | skips the search; can repeat planted text (no link) |
+
+Older results on the 9 normal questions (2026-12-17): `claude-sonnet-5-5` 9/9
+×3, `qwen3:8b` with reasoning 7/9, `llama3.2` (3B) 5/9 (invents prices).
 
 Local models are fine for development, not for shoppers: use Claude in
 production and re-run the eval when changing model or prompt.

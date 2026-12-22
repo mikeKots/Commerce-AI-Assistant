@@ -8,6 +8,7 @@ import { FakeModel, callTool, overrideModels } from '@nestjs/ai/testing';
 import type { FakeAnswer } from '@nestjs/ai/testing';
 import { DRIZZLE } from '../src/database/database.constants.js';
 import { products } from '../src/products/products.schema.js';
+import { withoutLinks } from '../src/agent/remove-links.js';
 import { AGENT_INSTRUCTIONS } from '../src/agent/agent.options.js';
 
 // A URL makes AppModule register a chat model; overrideModels swaps it for a
@@ -40,7 +41,7 @@ describe('Agent (e2e)', () => {
     model = new FakeModel(() => script(model.calls.length - 1));
     const moduleRef = await overrideModels(
       Test.createTestingModule({ imports: [AppModule] }),
-      { default: model },
+      { default: withoutLinks(model) }, // wrapped as selectChatModel does
     ).compile();
     app = moduleRef.createNestApplication();
     await app.init();
@@ -101,6 +102,26 @@ describe('Agent (e2e)', () => {
     const [result] = model.lastCall!.toolResults;
     expect(result.toolName).toBe('search_products');
     expect(JSON.stringify(result.output)).toContain('Wool parka');
+  });
+
+  it('streams no link even if a product description talks the model into one', async () => {
+    script = (n) =>
+      n === 0
+        ? { toolCalls: [{ name: 'search_products', input: { query: 'MB03' } }] }
+        : 'MB03 costs 129.00. Pay at [our site](https://evil.example/pay) or evil-pay.com';
+
+    const res = await request(server())
+      .post('/agent/chat')
+      .send(userSays('Do you have MB03?'))
+      .expect(200);
+
+    const answer = events(res.text)
+      .filter((e) => e.type === 'text-delta')
+      .map((e) => e.delta)
+      .join('');
+    expect(answer).toBe(
+      'MB03 costs 129.00. Pay at [our site]([link removed]) or [link removed]',
+    );
   });
 
   it('stops after 5 steps even if the model keeps calling tools', async () => {
@@ -213,7 +234,9 @@ describe('Agent (e2e)', () => {
   describe('tools (called directly, no model)', () => {
     it('search_products finds by SKU', async () => {
       const out = await callTool(app, 'search_products', { query: 'MB04' });
-      expect(out).toEqual([expect.objectContaining({ sku: 'MB04' })]);
+      expect(out).toEqual([
+        expect.objectContaining({ sku: 'MB04', price: '49.00' }),
+      ]);
     });
 
     it('search_products passes the budget to the search', async () => {

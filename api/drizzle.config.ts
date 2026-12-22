@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
 import { defineConfig } from 'drizzle-kit';
 
+// For drizzle-kit only (generate, check, studio). Migrations are applied by
+// `npm run db:migrate` (src/database/migrate.ts), which does not read this file.
 // Local dev reads api/.env; CI and production pass real env vars instead.
 if (existsSync('.env')) process.loadEnvFile();
 

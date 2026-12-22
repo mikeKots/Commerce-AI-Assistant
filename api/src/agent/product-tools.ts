@@ -4,6 +4,7 @@ import { Authenticate } from '@nestjs/authentication';
 import { Tool } from '@nestjs/mcp';
 import { z } from 'zod';
 import { dbText, MAX_INT4 } from '../products/products.schemas.js';
+import type { Product } from '../products/products.schema.js';
 import { ProductsService } from '../products/products.service.js';
 import { PaidProviderCall } from '../rate-limit/paid-provider-call.decorator.js';
 
@@ -11,7 +12,7 @@ const SEARCH = {
   name: 'search_products',
   description:
     'Search the catalog by meaning or exact SKU. Returns the best matches first. ' +
-    'priceCents is the price in integer cents (4900 = 49.00). ' +
+    'price is the price to show; priceCents is the same in integer cents. ' +
     'When the shopper states a budget, pass it as maxPriceCents.',
   inputSchema: z.object({
     query: dbText.min(1).max(200).describe('What the shopper wants, or a SKU'),
@@ -34,6 +35,12 @@ const GET = {
   inputSchema: z.object({ id: z.number().int().positive().max(MAX_INT4) }),
 };
 
+// Ready to quote: models misread cents (Haiku showed 32900 as 32.90).
+const withPrice = (p: Product) => ({
+  ...p,
+  price: (p.priceCents / 100).toFixed(2),
+});
+
 // Read-only tools for the agent (@AgentFunction) and MCP clients (@Tool).
 // Same ProductsService as HTTP, so search behaves identically everywhere.
 // The global auth guard also runs on tool calls: same policy as the HTTP
@@ -46,7 +53,7 @@ export class ProductTools {
   @AgentFunction(SEARCH)
   @Tool({ ...SEARCH, annotations: { readOnlyHint: true } })
   @PaidProviderCall()
-  search({
+  async search({
     query,
     limit,
     maxPriceCents,
@@ -55,17 +62,15 @@ export class ProductTools {
     limit: number;
     maxPriceCents?: number;
   }) {
-    return this.products.search(query, limit, maxPriceCents);
+    const found = await this.products.search(query, limit, maxPriceCents);
+    return found.map(withPrice);
   }
 
   @AgentFunction(GET)
   @Tool({ ...GET, annotations: { readOnlyHint: true } })
   async get({ id }: { id: number }) {
     // A plain value, not a thrown error: "not found" is an answer the model can use.
-    return (
-      (await this.products.findById(id)) ?? {
-        error: `no product with id ${id}`,
-      }
-    );
+    const product = await this.products.findById(id);
+    return product ? withPrice(product) : { error: `no product with id ${id}` };
   }
 }
