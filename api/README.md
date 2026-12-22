@@ -303,18 +303,19 @@ the next one. Stable under concurrent inserts, fast on large tables.
 
 ## Commands
 
-| Command                                   | What it does                           |
-| ----------------------------------------- | -------------------------------------- |
-| `npm run start:dev`                       | API with reload on :3000               |
-| `npm run db:migrate`                      | build, then apply migrations           |
-| `npm run db:migrate:prod`                 | apply migrations from `dist/` (prod)   |
-| `npm run db:generate -- --name <name>`    | new migration from schema changes      |
-| `npm run db:seed`                         | load demo products (not in production) |
-| `npm run embeddings:reindex`              | embed new/changed products             |
-| `npm run agent:eval`                      | score the agent on fixed questions     |
-| `npm run api-key:create -- <name> [days]` | issue an API key                       |
-| `npm run api-key:revoke -- <id>`          | revoke an API key                      |
-| `npm test` / `npm run test:e2e`           | unit / e2e tests                       |
+| Command                                   | What it does                                                                                             |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `npm run start:dev`                       | API with reload on :3000                                                                                 |
+| `npm run db:migrate`                      | build, then apply migrations                                                                             |
+| `npm run db:migrate:prod`                 | apply migrations from `dist/` (prod)                                                                     |
+| `npm run db:generate -- --name <name>`    | new migration from schema changes                                                                        |
+| `npm run db:seed`                         | load demo products (not in production)                                                                   |
+| `npm run embeddings:reindex`              | embed new/changed products                                                                               |
+| `npm run agent:eval`                      | score the agent on fixed questions                                                                       |
+| `npm run eval:data -- --size <n>`         | load an ESCI subset into a `*_eval` database (downloads ~1.1 GB once into `api/.cache`, needs ~3 GB RAM) |
+| `npm run api-key:create -- <name> [days]` | issue an API key                                                                                         |
+| `npm run api-key:revoke -- <id>`          | revoke an API key                                                                                        |
+| `npm test` / `npm run test:e2e`           | unit / e2e tests                                                                                         |
 
 ## Database and migrations
 
