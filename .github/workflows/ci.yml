@@ -82,3 +82,79 @@ jobs:
         - run: npm run db:migrate
 
         - run: npm run test:e2e
+
+    # Builds the production image and checks it really starts: migrations
+    # from the image (the release step), /health, clean exit on SIGTERM.
+    # On main it is pushed to GHCR, only after tests pass.
+    docker:
+      needs: [api, e2e]
+      runs-on: ubuntu-latest
+      permissions:
+        contents: read
+        packages: write # push to ghcr.io (main only)
+
+      services:
+        postgres:
+          image: pgvector/pgvector:pg17
+          env:
+            POSTGRES_USER: app
+            POSTGRES_PASSWORD: app
+            POSTGRES_DB: shop_ci
+          ports:
+            - 5432:5432
+          options: >-
+            --health-cmd "pg_isready -U app -d shop_ci"
+            --health-interval 5s
+            --health-timeout 5s
+            --health-retries 10
+
+      env:
+        DATABASE_URL: postgres://app:app@localhost:5432/shop_ci
+
+      steps:
+        - uses: actions/checkout@v4
+
+        - uses: docker/setup-buildx-action@v3
+
+        # ghcr.io/<owner>/<repo>, lowercased; sha tag always, latest on main.
+        - id: meta
+          uses: docker/metadata-action@v5
+          with:
+            images: ghcr.io/${{ github.repository }}
+            tags: |
+              type=sha
+              type=raw,value=latest,enable={{is_default_branch}}
+
+        - name: Build
+          uses: docker/build-push-action@v6
+          with:
+            context: api
+            load: true
+            tags: commerce-ai-assistant:ci
+            cache-from: type=gha
+            cache-to: type=gha,mode=max
+
+        - name: Smoke test the image
+          run: |
+            docker run --rm --network host -e DATABASE_URL commerce-ai-assistant:ci node dist/database/migrate.js
+            docker run -d --name app --network host -e DATABASE_URL commerce-ai-assistant:ci
+            curl -sf --retry 20 --retry-delay 1 --retry-all-errors localhost:3000/health | tee /dev/stderr | grep -q '"status":"ok"'
+            docker stop -t 10 app
+            test "$(docker inspect app --format '{{.State.ExitCode}}')" = 0 || { docker logs app; exit 1; }
+
+        - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+          uses: docker/login-action@v3
+          with:
+            registry: ghcr.io
+            username: ${{ github.actor }}
+            password: ${{ secrets.GITHUB_TOKEN }}
+
+        # Same build, from cache: pushes exactly what was smoke-tested.
+        - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+          uses: docker/build-push-action@v6
+          with:
+            context: api
+            push: true
+            tags: ${{ steps.meta.outputs.tags }}
+            labels: ${{ steps.meta.outputs.labels }}
+            cache-from: type=gha
