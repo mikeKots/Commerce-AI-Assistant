@@ -22,7 +22,7 @@ Magento is the first, with Shopify and WooCommerce planned.
 | Spend cap         | ✅ done | daily USD limits for agent and search; fail closed, search degrades  |
 | LLM agent         | 🧪 beta | SSE chat, read-only catalog tools; Claude or OpenAI-compatible; eval |
 | MCP server        | ✅ done | `/mcp` (Streamable HTTP): the agent's tools for any MCP client       |
-| Deploy            | 🚧      | Docker image in GHCR, smoke-tested in CI ✅; hosting next            |
+| Deploy            | ✅ done | self-host with one compose file; image in GHCR, smoke-tested in CI   |
 | Magento adapter   | 🔜      | first catalog source                                                 |
 
 Why hybrid: vector search understands intent (`something warm for winter` →
@@ -59,6 +59,18 @@ curl 'localhost:3000/products/search?q=something%20warm%20for%20winter'
 
 To create products, issue an API key: `npm run api-key:create -- my-script`.
 
+## Self-host
+
+Runs beside the store or on any machine with Docker (no Node.js needed):
+
+```bash
+cp .env.example .env   # set POSTGRES_PASSWORD
+docker compose -f docker-compose.prod.yml up -d --build --wait
+```
+
+Database, migrations and API start in order. Details, updates and backups:
+[Self-host with Docker Compose](api/README.md#self-host-with-docker-compose).
+
 Full setup, configuration, API reference and operations:
 [`api/README.md`](api/README.md).
 
@@ -88,7 +100,8 @@ Full setup, configuration, API reference and operations:
 ## Repository
 
 - `api/` — the NestJS application ([README](api/README.md))
-- `docker-compose.yml` — PostgreSQL 17 + pgvector
+- `docker-compose.yml` — PostgreSQL 17 + pgvector for development
+- `docker-compose.prod.yml` — self-host: database, migrations, API
 - `.github/workflows/ci.yml` — CI: format, lint, build, unit, migrations +
   drift check, e2e
 - `.claude/` — Claude Code tooling for contributors (below)
