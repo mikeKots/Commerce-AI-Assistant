@@ -65,6 +65,7 @@ export class ProductsService {
       try {
         const { embedding } = await this.ai.embed({
           value: formatQuery(model, key),
+          label: 'search', // usage totals
           // Voyage embeds queries differently from documents; others ignore it.
           providerOptions: { voyage: { inputType: 'query' } },
         });

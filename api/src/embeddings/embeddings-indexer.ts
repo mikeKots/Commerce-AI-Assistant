@@ -76,6 +76,7 @@ export class EmbeddingsIndexer {
       const batch = stale.slice(i, i + BATCH_SIZE);
       const { embeddings } = await this.ai.embedMany({
         values: batch.map((r) => r.text),
+        label: 'reindex', // usage totals
         // Voyage embeds documents and queries differently; other providers ignore this key.
         providerOptions: { voyage: { inputType: 'document' } },
         // Module default is retry: false (fast search fallback); a batch job should retry.

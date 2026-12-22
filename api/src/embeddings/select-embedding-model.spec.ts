@@ -61,6 +61,18 @@ describe('selectEmbeddingModel', () => {
     expect(selected?.id).toBe('bge-m3');
   });
 
+  it('prices voyage-4', () => {
+    expect(selectEmbeddingModel({ VOYAGE_API_KEY: 'k' })?.pricing).toEqual({
+      input: 0.06,
+    });
+  });
+
+  it('no pricing for local models', () => {
+    expect(
+      selectEmbeddingModel({ EMBEDDINGS_URL: 'http://x/v1' })?.pricing,
+    ).toBeUndefined();
+  });
+
   it('returns null when nothing is configured', () => {
     expect(selectEmbeddingModel({})).toBeNull();
   });

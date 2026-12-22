@@ -48,6 +48,45 @@ describe('selectChatModel', () => {
   });
 
   it.each([
+    ['unset', undefined],
+    ['set explicitly', 'claude-haiku-5-5'],
+  ])('prices default Haiku (CHAT_MODEL %s)', (_, CHAT_MODEL) => {
+    expect(
+      selectChatModel({ ANTHROPIC_API_KEY: 'k', CHAT_MODEL })?.pricing,
+    ).toEqual({ input: 0.1, output: 0.5, cachedInput: 0.01 });
+  });
+
+  it.each([
+    [
+      'an unpriced CHAT_MODEL',
+      { ANTHROPIC_API_KEY: 'k', CHAT_MODEL: 'claude-sonnet-5-5' },
+    ],
+    ['a local model', { CHAT_URL: 'http://x/v1' }],
+  ])('no pricing for %s', (_, env) => {
+    expect(selectChatModel(env)?.pricing).toBeUndefined();
+  });
+
+  it('warns that an unpriced Anthropic model shows cost 0', () => {
+    const warn = vi.fn();
+    selectChatModel(
+      { ANTHROPIC_API_KEY: 'k', CHAT_MODEL: 'claude-sonnet-5-5' },
+      warn,
+    );
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      'Chat model "claude-sonnet-5-5" has no price: /usage shows cost 0 for it; token counts are still recorded',
+    );
+  });
+
+  it.each([
+    ['default Haiku', { ANTHROPIC_API_KEY: 'k' }],
+    ['a CHAT_URL model', { CHAT_URL: 'http://x/v1', CHAT_MODEL: 'llama3.2' }],
+  ])('no price warning for %s', (_, env) => {
+    const warn = vi.fn();
+    selectChatModel(env, warn);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.each([
     ['nothing set', {}],
     [
       'empty values (copied .env.example)',

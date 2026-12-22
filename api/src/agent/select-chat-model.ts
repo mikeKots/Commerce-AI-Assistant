@@ -10,12 +10,29 @@ export interface ChatEnv {
 
 // Priority: Anthropic key > OpenAI-compatible URL (Ollama) > none (agent off).
 // Same rules as selectEmbeddingModel: empty strings count as unset.
-export function selectChatModel(env: ChatEnv): AiModelDefinition | null {
+const DEFAULT_ANTHROPIC_MODEL = 'claude-haiku-5-5';
+// USD per 1M tokens, list price checked 2026-12-22
+const DEFAULT_ANTHROPIC_PRICING = {
+  input: 0.1,
+  output: 0.5,
+  cachedInput: 0.01,
+};
+
+export function selectChatModel(
+  env: ChatEnv,
+  warn?: (message: string) => void,
+): AiModelDefinition | null {
   if (env.ANTHROPIC_API_KEY) {
+    const id = env.CHAT_MODEL || DEFAULT_ANTHROPIC_MODEL;
+    const priced = id === DEFAULT_ANTHROPIC_MODEL;
+    if (!priced) {
+      warn?.(
+        `Chat model "${id}" has no price: /usage shows cost 0 for it; token counts are still recorded`,
+      );
+    }
     return {
-      model: createAnthropic({ apiKey: env.ANTHROPIC_API_KEY })(
-        env.CHAT_MODEL || 'claude-haiku-5-5',
-      ),
+      model: createAnthropic({ apiKey: env.ANTHROPIC_API_KEY })(id),
+      ...(priced && { pricing: DEFAULT_ANTHROPIC_PRICING }),
     };
   }
   if (env.CHAT_URL) {

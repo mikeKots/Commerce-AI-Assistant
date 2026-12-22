@@ -249,6 +249,62 @@ don't get `429`. A request with a bad key is rejected (`401`) before it is
 counted. New routes that call an LLM or embeddings: tag them
 `@PaidProviderCall()`.
 
+## Spend visibility
+
+`GET /usage?days=<1–90, default 7>` (API key required) returns daily totals
+of LLM and embedding calls, so you see what the paid providers cost. `/health`
+stays public and shows nothing about spend.
+
+```bash
+curl 'localhost:3000/usage?days=7' -H "Authorization: Bearer cas_<id>_<secret>"
+```
+
+```json
+[
+  {
+    "day": "2026-12-22",
+    "provider": "anthropic.messages",
+    "model": "claude-haiku-5-5",
+    "label": "agent",
+    "calls": 10,
+    "inputTokens": 30000,
+    "outputTokens": 3000,
+    "costUsd": "0.004500000"
+  },
+  {
+    "day": "2026-12-22",
+    "provider": "voyage.embedding",
+    "model": "voyage-4",
+    "label": "search",
+    "calls": 120,
+    "inputTokens": 720,
+    "outputTokens": 0,
+    "costUsd": "0.000043200"
+  }
+]
+```
+
+- One row per UTC day, provider, model and `label`; newest day first, then
+  most expensive first. `days` counts back from today (UTC), today included.
+- Providers: `voyage.embedding`, `local.embedding`, `anthropic.messages`,
+  `local.chat`.
+- `label` says what the call was for: `search` (query embedding, also from the
+  agent and MCP tools), `reindex` (product embeddings, scheduled or CLI),
+  `agent` (chat), `unlabeled` (a call that set no label).
+- `calls`: one per embedding operation (a whole `embedMany` batch is one) and
+  one per LLM step (an agent answer can take several). A cached query makes no
+  call.
+- `costUsd` is a string, exact to a billionth of a dollar (one search query
+  costs about `0.000000600`).
+- Prices are list prices checked 2026-12-22, USD per 1M tokens: `voyage-4`
+  $0.06; `claude-haiku-5-5` $0.10 input, $0.50 output, $0.01 cached input.
+  Free tiers are not modeled. Local models cost 0. Another `CHAT_MODEL` on
+  Anthropic also shows cost 0 (no price known); its tokens are still counted.
+- Counts are summed in memory and written to `provider_usage_daily` every
+  10 s and on shutdown, so they show up with that delay. The table grows by a
+  few rows a day, not with traffic. Each write also logs one line per row.
+- These are estimates for watching spend; the provider's invoice is the truth.
+
 ## Shopping agent
 
 `POST /agent/chat` streams an answer (Server-Sent Events, AI SDK UI message
@@ -331,6 +387,7 @@ claude mcp add --transport http shop http://localhost:3000/mcp \
 | `GET`    | `/products/suggest` | optional key | 200, up to `limit` (≤ 10, default 5) | 400 empty or too long `q`, invalid `limit`, 401 bad key |
 | `GET`    | `/products/search`  | optional key | 200, ranked list                     | 400 empty or too long `q`, invalid `limit`, 401 bad key |
 | `GET`    | `/products/:id`     | optional key | 200                                  | 401 bad key, 404                                        |
+| `GET`    | `/usage`            | key          | 200, daily totals                    | 400 invalid `days`, 401                                 |
 | `POST`   | `/agent/chat`       | optional key | 200, SSE stream                      | 400 invalid messages, 401 bad key, 429, 503 agent off   |
 | `POST`   | `/mcp`              | optional key | 200, JSON-RPC                        | 401 bad key; tool errors inside the result              |
 | `POST`   | `/products`         | key          | 201, the product                     | 400 invalid body, 401, 409 duplicate                    |
@@ -462,6 +519,19 @@ fresh Postgres: migrations from the image, `/health`, exit code 0 after
 >   watermark, planned with catalog sync).
 > - A missed tick (all instances down) is not caught up; the next tick
 >   embeds everything changed since.
+> - Spend totals count only successful calls: a request that timed out may
+>   still be billed, and a reindex whose `embedMany` batch fails records
+>   nothing, even for provider requests that had already completed.
+> - A crash (`kill -9`) loses up to 10 s of usage counts.
+> - Prices are hard-coded and may drift from the provider's.
+> - A hung database insert of usage totals delays all later writes (no
+>   statement timeout).
+> - Only `voyage-4` and `claude-haiku-5-5` are priced: an OpenAI-compatible
+>   URL pointing at a paid host records cost 0; other Anthropic models also
+>   record 0 and log a startup warning.
+> - A usage insert that committed but whose reply was lost is retried and
+>   counted twice (overcount, rare).
+> - Usage of a reindex still running at shutdown is not recorded.
 > - MCP: Browser-based clients are refused (403) unless their origin is
 >   `localhost` or `127.0.0.1` (`allowedOrigins`); non-browser clients send no
 >   `Origin` and pass.

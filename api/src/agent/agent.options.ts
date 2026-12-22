@@ -21,5 +21,6 @@ export function agentOptions(messages: ModelMessage[]): AiCallOptions {
     tools: [ProductTools],
     maxSteps: 5, // each step = one paid model call
     maxOutputTokens: 1024,
+    label: 'agent', // usage totals
   };
 }
