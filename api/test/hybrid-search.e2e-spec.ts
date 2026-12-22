@@ -42,7 +42,7 @@ function spread(seed: number): number[] {
 }
 
 // Normalized (lowercase) query text → vector the fake provider returns.
-// 'boom' = provider error.
+// 'boom' = provider error, 'hang' = provider accepts the call, never answers.
 const QUERY_VECTORS: Record<string, number[]> = {
   'keep me warm': axis(0),
   blue: axis(0),
@@ -156,6 +156,7 @@ describe('ProductsService.search hybrid (e2e)', () => {
         // Vectors are keyed by the raw query; the prefix is asserted separately.
         const q = call.values[0].replace(/^search_query: /, '');
         if (q === 'boom') return new Error('provider down');
+        if (q === 'hang') return { embeddings: [axis(0)], delay: 20_000 };
         const vector = QUERY_VECTORS[q];
         if (!vector) throw new Error(`test: no vector for "${q}"`);
         return { embeddings: [vector] };
@@ -465,6 +466,24 @@ describe('ProductsService.search hybrid (e2e)', () => {
       expect(warn).toHaveBeenCalledWith(
         expect.stringContaining('full-text fallback'),
       );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('falls back to full-text within seconds when the provider hangs', async () => {
+    const warn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => {});
+    try {
+      await addProduct('HANG-1', 'Hang Glider', axis(0));
+      await addProduct('PAN-1', 'Steel Pan', axis(0)); // vector-only: must be absent
+
+      const start = Date.now();
+      const rows = await service.search('hang', 10);
+
+      expect(skus(rows)).toEqual(['HANG-1']);
+      expect(Date.now() - start).toBeLessThan(4000);
     } finally {
       warn.mockRestore();
     }

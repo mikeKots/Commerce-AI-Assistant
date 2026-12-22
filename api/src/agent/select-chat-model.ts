@@ -50,9 +50,12 @@ export function selectChatModel(
   }
   if (env.CHAT_URL) {
     return {
-      model: createOpenAICompatible({ name: 'local', baseURL: env.CHAT_URL })(
-        env.CHAT_MODEL || 'qwen3:8b',
-      ),
+      model: createOpenAICompatible({
+        name: 'local',
+        baseURL: env.CHAT_URL,
+        // Streams report no tokens by default: the spend cap would never trigger.
+        includeUsage: true,
+      })(env.CHAT_MODEL || 'qwen3:8b'),
       // Local reasoning models (qwen3) think for ~30 s per step by default;
       // measured 0.4 s without. Ignored by models that don't reason.
       providerOptions: { local: { reasoningEffort: 'none' } },

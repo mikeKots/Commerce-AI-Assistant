@@ -1,3 +1,4 @@
+import { streamText } from 'ai';
 import { selectChatModel } from './select-chat-model.js';
 
 // Factories only build model objects; no network call happens here.
@@ -34,6 +35,35 @@ describe('selectChatModel', () => {
     ],
   ])('%s', (_, env, expected) => {
     expect(describeModel(selectChatModel(env)?.model)).toEqual(expected);
+  });
+
+  // Without it streamed answers report 0 tokens, so /usage stays at 0 and the
+  // spend cap never triggers.
+  it('asks a CHAT_URL provider for token usage on streamed calls', async () => {
+    const fetchMock = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        new Response('data: [DONE]\n\n', {
+          headers: { 'content-type': 'text/event-stream' },
+        }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const chat = selectChatModel({ CHAT_URL: 'http://x/v1' });
+      const { textStream } = streamText({
+        model: chat!.model,
+        prompt: 'hi',
+        onError: () => {}, // the empty answer does not matter here
+      });
+      for await (const _ of textStream);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const body = fetchMock.mock.calls[0][1]?.body as string;
+    expect(JSON.parse(body)).toMatchObject({
+      stream: true,
+      stream_options: { include_usage: true },
+    });
   });
 
   it('turns reasoning off for the local provider only', () => {

@@ -100,8 +100,8 @@ yet) keeps every vector match.
 | `hybrid`             | a provider is configured | full-text + vector                             |
 | `full-text-only`     | no provider              | full-text only, a warning is logged at startup |
 
-If the provider fails on a query (down, rate-limited), that query falls back
-to full-text and logs a warning; it does not return an error.
+If the provider fails on a query (down, rate-limited, no answer within 3 s),
+that query falls back to full-text and logs a warning; it does not return an error.
 
 **Query embedding cache.** The last 1000 query vectors are kept in memory, so
 a repeated query (popular searches, next page, retries) makes no provider
@@ -395,9 +395,11 @@ curl -N localhost:3000/agent/chat -H 'content-type: application/json' \
 - Provider: `ANTHROPIC_API_KEY` wins, else `CHAT_URL`; with neither the
   endpoint answers `503`. Local models run with reasoning off (qwen3: ~0.4 s
   instead of ~30 s per step).
-- Limits: at most 5 model calls per request, 1024 output tokens, 20 messages
-  of up to 2000 characters; no `system` messages from the client. Counted
-  by the `paid` rate limit.
+- Limits: at most 5 model calls per request, 1024 output tokens, 20 messages,
+  2000 characters per user message, 20,000 per chat; the last message must
+  be from the user. Counted by the `paid` rate limit.
+- Only text from the client reaches the model: `system` messages are refused,
+  file, tool and reasoning parts are dropped (`useChat` may send them).
 - Budgets are enforced in SQL, not left to the model: `search_products`
   takes `maxPriceCents` and filters both the full-text and the vector list
   (pgvector iterative scan, so cheap matches behind expensive nearer ones are
@@ -460,7 +462,7 @@ claude mcp add --transport http shop http://localhost:3000/mcp \
 | `GET`    | `/products`         | optional key | 200, one page                        | 400 invalid `limit` / `after`, 401 bad key              |
 | `GET`    | `/products/suggest` | optional key | 200, up to `limit` (≤ 10, default 5) | 400 empty or too long `q`, invalid `limit`, 401 bad key |
 | `GET`    | `/products/search`  | optional key | 200, ranked list                     | 400 empty or too long `q`, invalid `limit`, 401 bad key |
-| `GET`    | `/products/:id`     | optional key | 200                                  | 401 bad key, 404                                        |
+| `GET`    | `/products/:id`     | optional key | 200                                  | 400 invalid id, 401 bad key, 404                        |
 | `GET`    | `/usage`            | key          | 200, daily totals                    | 400 invalid `days`, 401                                 |
 | `POST`   | `/agent/chat`       | optional key | 200, SSE stream                      | 400 invalid messages, 401 bad key, 429, 503 agent off   |
 | `POST`   | `/mcp`              | optional key | 200, JSON-RPC                        | 401 bad key; tool errors inside the result              |

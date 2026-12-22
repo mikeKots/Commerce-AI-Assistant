@@ -28,6 +28,9 @@ const RRF_K = 60;
 const CANDIDATES = 50;
 // pg_trgm word similarity a name needs to be suggested (0..1).
 const WORD_SIMILARITY = 0.5;
+// A hanging provider must not hold a search (library default: 60 s). Local
+// bge-m3 answers in ~15 ms, ~0.6 s when Ollama has to load it first.
+const QUERY_EMBEDDING_TIMEOUT_MS = 3000;
 
 @Injectable()
 export class ProductsService {
@@ -72,6 +75,7 @@ export class ProductsService {
         const { embedding } = await this.ai.embed({
           value: formatQuery(model, key),
           label: 'search', // usage totals
+          timeout: QUERY_EMBEDDING_TIMEOUT_MS,
           // Voyage embeds queries differently from documents; others ignore it.
           providerOptions: { voyage: { inputType: 'query' } },
         });

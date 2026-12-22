@@ -158,6 +158,44 @@ describe('Products (e2e)', () => {
     });
   });
 
+  // Values Postgres can't store: a NUL character, integers over int4.
+  describe('input the database would refuse → 400, not 500', () => {
+    const valid = { sku: 'a', name: 'b', priceCents: 1 };
+
+    it.each([
+      '/products/search?q=a%00b',
+      '/products/suggest?q=a%00b',
+      '/products/2147483648',
+      '/products?after=2147483648',
+    ])('GET %s', async (url) => {
+      await request(app.getHttpServer()).get(url).expect(400);
+    });
+
+    it.each([
+      ['sku with NUL', { ...valid, sku: 'a\0b' }],
+      ['name with NUL', { ...valid, name: 'a\0b' }],
+      ['description with NUL', { ...valid, description: 'a\0b' }],
+      ['price over int4', { ...valid, priceCents: 2147483648 }],
+    ])('POST %s', async (_, body) => {
+      await request(app.getHttpServer())
+        .post('/products')
+        .set(auth)
+        .send(body)
+        .expect(400);
+    });
+
+    it('the largest int4 still works', async () => {
+      await request(app.getHttpServer())
+        .post('/products')
+        .set(auth)
+        .send({ ...valid, priceCents: 2147483647 })
+        .expect(201);
+      await request(app.getHttpServer())
+        .get('/products/2147483647')
+        .expect(404);
+    });
+  });
+
   describe('DB constraints (writes that bypass zod)', () => {
     it.each([
       {
