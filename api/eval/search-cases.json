@@ -1,0 +1,1350 @@
+{
+  "multilingual": [
+    {
+      "queryId": 60367,
+      "lang": "uk",
+      "query": "кошик для білизни без кришки"
+    },
+    {
+      "queryId": 60367,
+      "lang": "de",
+      "query": "Wäschekorb ohne Deckel"
+    },
+    {
+      "queryId": 60367,
+      "lang": "zh",
+      "query": "无盖洗衣篮"
+    },
+    {
+      "queryId": 60367,
+      "lang": "hi",
+      "query": "बिना ढक्कन वाली कपड़े की टोकरी"
+    },
+    {
+      "queryId": 60367,
+      "lang": "hi-Latn",
+      "query": "bina dhakkan wali laundry basket"
+    },
+    {
+      "queryId": 114767,
+      "lang": "uk",
+      "query": "ігри для двору для дорослих"
+    },
+    {
+      "queryId": 114767,
+      "lang": "de",
+      "query": "Gartenspiele für Erwachsene"
+    },
+    {
+      "queryId": 114767,
+      "lang": "zh",
+      "query": "成人庭院游戏"
+    },
+    {
+      "queryId": 114767,
+      "lang": "hi",
+      "query": "बड़ों के लिए आँगन के खेल"
+    },
+    {
+      "queryId": 114767,
+      "lang": "hi-Latn",
+      "query": "adults ke liye yard games"
+    },
+    {
+      "queryId": 59828,
+      "lang": "uk",
+      "query": "насіння лантани для посадки у відкритий ґрунт"
+    },
+    {
+      "queryId": 59828,
+      "lang": "de",
+      "query": "Wandelröschen Samen für draußen"
+    },
+    {
+      "queryId": 59828,
+      "lang": "zh",
+      "query": "户外种植马缨丹种子"
+    },
+    {
+      "queryId": 59828,
+      "lang": "hi",
+      "query": "बाहर लगाने के लिए लैंटाना के बीज"
+    },
+    {
+      "queryId": 59828,
+      "lang": "hi-Latn",
+      "query": "bahar lagane ke liye lantana seeds"
+    },
+    {
+      "queryId": 104871,
+      "lang": "uk",
+      "query": "лего трансформери для хлопчиків"
+    },
+    {
+      "queryId": 104871,
+      "lang": "de",
+      "query": "Transformer Lego für Jungen"
+    },
+    {
+      "queryId": 104871,
+      "lang": "zh",
+      "query": "男孩变形金刚乐高"
+    },
+    {
+      "queryId": 104871,
+      "lang": "hi",
+      "query": "लड़कों के लिए ट्रांसफॉर्मर लेगो"
+    },
+    {
+      "queryId": 104871,
+      "lang": "hi-Latn",
+      "query": "ladkon ke liye transformer lego"
+    },
+    {
+      "queryId": 28506,
+      "lang": "uk",
+      "query": "листівки з привітаннями"
+    },
+    {
+      "queryId": 28506,
+      "lang": "de",
+      "query": "Glückwunsch-Postkarten"
+    },
+    {
+      "queryId": 28506,
+      "lang": "zh",
+      "query": "祝贺明信片"
+    },
+    {
+      "queryId": 28506,
+      "lang": "hi",
+      "query": "बधाई के पोस्टकार्ड"
+    },
+    {
+      "queryId": 28506,
+      "lang": "hi-Latn",
+      "query": "congratulations wale postcard"
+    },
+    {
+      "queryId": 1125,
+      "lang": "uk",
+      "query": "деко для випікання 1/4 без бортиків"
+    },
+    {
+      "queryId": 1125,
+      "lang": "de",
+      "query": "1/4 Backblech ohne Rand"
+    },
+    {
+      "queryId": 1125,
+      "lang": "zh",
+      "query": "无边1/4烤盘"
+    },
+    {
+      "queryId": 1125,
+      "lang": "hi",
+      "query": "बिना किनारे वाली 1/4 बेकिंग ट्रे"
+    },
+    {
+      "queryId": 1125,
+      "lang": "hi-Latn",
+      "query": "bina kinare wali 1/4 sheet pan"
+    },
+    {
+      "queryId": 43897,
+      "lang": "uk",
+      "query": "маска-гейтер схожа на бандану"
+    },
+    {
+      "queryId": 43897,
+      "lang": "de",
+      "query": "Schlauchschal Maske wie ein Bandana"
+    },
+    {
+      "queryId": 43897,
+      "lang": "zh",
+      "query": "像头巾一样的脖套口罩"
+    },
+    {
+      "queryId": 43897,
+      "lang": "hi",
+      "query": "बंदाना जैसा दिखने वाला गेटर मास्क"
+    },
+    {
+      "queryId": 43897,
+      "lang": "hi-Latn",
+      "query": "bandana jaisa dikhne wala gaiter mask"
+    },
+    {
+      "queryId": 82125,
+      "lang": "uk",
+      "query": "більярдний кий"
+    },
+    {
+      "queryId": 82125,
+      "lang": "de",
+      "query": "Billardqueue"
+    },
+    {
+      "queryId": 82125,
+      "lang": "zh",
+      "query": "台球杆"
+    },
+    {
+      "queryId": 82125,
+      "lang": "hi",
+      "query": "बिलियर्ड क्यू"
+    },
+    {
+      "queryId": 82125,
+      "lang": "hi-Latn",
+      "query": "pool cue stick"
+    },
+    {
+      "queryId": 45564,
+      "lang": "uk",
+      "query": "бавовняні шорти для бігу для дівчат"
+    },
+    {
+      "queryId": 45564,
+      "lang": "de",
+      "query": "Baumwoll Laufshorts für Mädchen"
+    },
+    {
+      "queryId": 45564,
+      "lang": "zh",
+      "query": "女童棉质跑步短裤"
+    },
+    {
+      "queryId": 45564,
+      "lang": "hi",
+      "query": "लड़कियों के लिए सूती रनिंग शॉर्ट्स"
+    },
+    {
+      "queryId": 45564,
+      "lang": "hi-Latn",
+      "query": "ladkiyon ke liye cotton running shorts"
+    },
+    {
+      "queryId": 82189,
+      "lang": "uk",
+      "query": "пилосос для заглиблених басейнів"
+    },
+    {
+      "queryId": 82189,
+      "lang": "de",
+      "query": "Poolsauger für eingelassene Pools"
+    },
+    {
+      "queryId": 82189,
+      "lang": "zh",
+      "query": "地埋式泳池吸尘器"
+    },
+    {
+      "queryId": 82189,
+      "lang": "hi",
+      "query": "ज़मीन में बने पूल के लिए वैक्यूम"
+    },
+    {
+      "queryId": 82189,
+      "lang": "hi-Latn",
+      "query": "inground pool ke liye vacuum"
+    },
+    {
+      "queryId": 105355,
+      "lang": "uk",
+      "query": "рюкзак на колесах"
+    },
+    {
+      "queryId": 105355,
+      "lang": "de",
+      "query": "Trolley Rucksack"
+    },
+    {
+      "queryId": 105355,
+      "lang": "zh",
+      "query": "拉杆背包"
+    },
+    {
+      "queryId": 105355,
+      "lang": "hi",
+      "query": "पहियों वाला बैग"
+    },
+    {
+      "queryId": 105355,
+      "lang": "hi-Latn",
+      "query": "trolley wala backpack"
+    },
+    {
+      "queryId": 60316,
+      "lang": "uk",
+      "query": "бюстгальтери без латексу для жінок"
+    },
+    {
+      "queryId": 60316,
+      "lang": "de",
+      "query": "latexfreie BHs für Damen"
+    },
+    {
+      "queryId": 60316,
+      "lang": "zh",
+      "query": "女士无乳胶文胸"
+    },
+    {
+      "queryId": 60316,
+      "lang": "hi",
+      "query": "महिलाओं के लिए लेटेक्स फ्री ब्रा"
+    },
+    {
+      "queryId": 60316,
+      "lang": "hi-Latn",
+      "query": "ladies ke liye latex free bra"
+    },
+    {
+      "queryId": 30036,
+      "lang": "uk",
+      "query": "креповий папір для виготовлення квітів"
+    },
+    {
+      "queryId": 30036,
+      "lang": "de",
+      "query": "Krepppapier zum Blumenbasteln"
+    },
+    {
+      "queryId": 30036,
+      "lang": "zh",
+      "query": "做花用的皱纹纸"
+    },
+    {
+      "queryId": 30036,
+      "lang": "hi",
+      "query": "फूल बनाने के लिए क्रेप पेपर"
+    },
+    {
+      "queryId": 30036,
+      "lang": "hi-Latn",
+      "query": "phool banane ke liye crepe paper"
+    },
+    {
+      "queryId": 69605,
+      "lang": "uk",
+      "query": "мінімалістичний гаманець із затискачем для грошей"
+    },
+    {
+      "queryId": 69605,
+      "lang": "de",
+      "query": "minimalistische Geldbörse mit Geldklammer"
+    },
+    {
+      "queryId": 69605,
+      "lang": "zh",
+      "query": "带钱夹的极简钱包"
+    },
+    {
+      "queryId": 69605,
+      "lang": "hi",
+      "query": "मनी क्लिप वाला मिनिमलिस्ट वॉलेट"
+    },
+    {
+      "queryId": 69605,
+      "lang": "hi-Latn",
+      "query": "money clip wala minimalist wallet"
+    },
+    {
+      "queryId": 88625,
+      "lang": "uk",
+      "query": "одноразові скатертини кольору рожевого золота"
+    },
+    {
+      "queryId": 88625,
+      "lang": "de",
+      "query": "Einweg Tischdecken roségold"
+    },
+    {
+      "queryId": 88625,
+      "lang": "zh",
+      "query": "玫瑰金一次性桌布"
+    },
+    {
+      "queryId": 88625,
+      "lang": "hi",
+      "query": "रोज़ गोल्ड डिस्पोज़ेबल मेज़पोश"
+    },
+    {
+      "queryId": 88625,
+      "lang": "hi-Latn",
+      "query": "rose gold disposable table cloth"
+    },
+    {
+      "queryId": 85188,
+      "lang": "uk",
+      "query": "гоночні треки для хлопчиків"
+    },
+    {
+      "queryId": 85188,
+      "lang": "de",
+      "query": "Rennbahnen für Jungen"
+    },
+    {
+      "queryId": 85188,
+      "lang": "zh",
+      "query": "男孩赛车轨道"
+    },
+    {
+      "queryId": 85188,
+      "lang": "hi",
+      "query": "लड़कों के लिए रेस ट्रैक"
+    },
+    {
+      "queryId": 85188,
+      "lang": "hi-Latn",
+      "query": "ladkon ke liye race track"
+    },
+    {
+      "queryId": 81301,
+      "lang": "uk",
+      "query": "ігровий комплекс без гойдалки"
+    },
+    {
+      "queryId": 81301,
+      "lang": "de",
+      "query": "Spielturm ohne Schaukel"
+    },
+    {
+      "queryId": 81301,
+      "lang": "zh",
+      "query": "不带秋千的游乐设施"
+    },
+    {
+      "queryId": 81301,
+      "lang": "hi",
+      "query": "बिना झूले वाला प्लेसेट"
+    },
+    {
+      "queryId": 81301,
+      "lang": "hi-Latn",
+      "query": "bina jhoole wala playset"
+    },
+    {
+      "queryId": 101211,
+      "lang": "uk",
+      "query": "одяг для дівчинки-підлітка 13 років"
+    },
+    {
+      "queryId": 101211,
+      "lang": "de",
+      "query": "Kleidung für Teenager Mädchen 13 Jahre"
+    },
+    {
+      "queryId": 101211,
+      "lang": "zh",
+      "query": "13岁少女服装"
+    },
+    {
+      "queryId": 101211,
+      "lang": "hi",
+      "query": "13 साल की लड़की के कपड़े"
+    },
+    {
+      "queryId": 101211,
+      "lang": "hi-Latn",
+      "query": "13 saal ki ladki ke kapde"
+    },
+    {
+      "queryId": 39179,
+      "lang": "uk",
+      "query": "багаторазова маска для обличчя жіноча леопардовий принт"
+    },
+    {
+      "queryId": 39179,
+      "lang": "de",
+      "query": "wiederverwendbare Gesichtsmaske Damen Leopardenmuster"
+    },
+    {
+      "queryId": 39179,
+      "lang": "zh",
+      "query": "女士可重复使用豹纹口罩"
+    },
+    {
+      "queryId": 39179,
+      "lang": "hi",
+      "query": "महिलाओं के लिए दोबारा इस्तेमाल होने वाला लेपर्ड प्रिंट मास्क"
+    },
+    {
+      "queryId": 39179,
+      "lang": "hi-Latn",
+      "query": "ladies reusable face mask leopard print"
+    },
+    {
+      "queryId": 29615,
+      "lang": "uk",
+      "query": "органайзер для купонів"
+    },
+    {
+      "queryId": 29615,
+      "lang": "de",
+      "query": "Gutschein Organizer Box"
+    },
+    {
+      "queryId": 29615,
+      "lang": "zh",
+      "query": "优惠券收纳盒"
+    },
+    {
+      "queryId": 29615,
+      "lang": "hi",
+      "query": "कूपन रखने का ऑर्गनाइज़र बॉक्स"
+    },
+    {
+      "queryId": 29615,
+      "lang": "hi-Latn",
+      "query": "coupon rakhne ka organizer box"
+    },
+    {
+      "queryId": 93048,
+      "lang": "uk",
+      "query": "синя термоусадна плівка для човнів"
+    },
+    {
+      "queryId": 93048,
+      "lang": "de",
+      "query": "blaue Schrumpffolie für Boote"
+    },
+    {
+      "queryId": 93048,
+      "lang": "zh",
+      "query": "蓝色船用收缩膜"
+    },
+    {
+      "queryId": 93048,
+      "lang": "hi",
+      "query": "नाव के लिए नीली श्रिंक रैप"
+    },
+    {
+      "queryId": 93048,
+      "lang": "hi-Latn",
+      "query": "boat ke liye blue shrink wrap"
+    },
+    {
+      "queryId": 70614,
+      "lang": "uk",
+      "query": "підлогова раковина для швабри"
+    },
+    {
+      "queryId": 70614,
+      "lang": "de",
+      "query": "Ausgussbecken bodenstehend"
+    },
+    {
+      "queryId": 70614,
+      "lang": "zh",
+      "query": "落地式拖把池"
+    },
+    {
+      "queryId": 70614,
+      "lang": "hi",
+      "query": "फ़र्श पर लगने वाला पोछा सिंक"
+    },
+    {
+      "queryId": 70614,
+      "lang": "hi-Latn",
+      "query": "floor wala mop sink"
+    },
+    {
+      "queryId": 3494,
+      "lang": "uk",
+      "query": "кабель 3.5 мм тато-тато rca"
+    },
+    {
+      "queryId": 3494,
+      "lang": "de",
+      "query": "3,5 mm Stecker auf Stecker Cinch Kabel"
+    },
+    {
+      "queryId": 3494,
+      "lang": "zh",
+      "query": "3.5毫米公对公RCA线"
+    },
+    {
+      "queryId": 3494,
+      "lang": "hi",
+      "query": "3.5 mm मेल टू मेल आरसीए केबल"
+    },
+    {
+      "queryId": 3494,
+      "lang": "hi-Latn",
+      "query": "3.5 mm male to male rca cable"
+    },
+    {
+      "queryId": 96017,
+      "lang": "uk",
+      "query": "худі з їжаком соніком для хлопчиків"
+    },
+    {
+      "queryId": 96017,
+      "lang": "de",
+      "query": "Sonic Hedgehog Kapuzenpullover für Jungen"
+    },
+    {
+      "queryId": 96017,
+      "lang": "zh",
+      "query": "男孩索尼克刺猬连帽衫"
+    },
+    {
+      "queryId": 96017,
+      "lang": "hi",
+      "query": "लड़कों के लिए सोनिक हेजहॉग हुडी"
+    },
+    {
+      "queryId": 96017,
+      "lang": "hi-Latn",
+      "query": "ladkon ke liye sonic hedgehog hoodie"
+    },
+    {
+      "queryId": 105354,
+      "lang": "uk",
+      "query": "перука тролля світло-блакитна"
+    },
+    {
+      "queryId": 105354,
+      "lang": "de",
+      "query": "Troll Perücke hellblau"
+    },
+    {
+      "queryId": 105354,
+      "lang": "zh",
+      "query": "浅蓝色巨魔假发"
+    },
+    {
+      "queryId": 105354,
+      "lang": "hi",
+      "query": "हल्के नीले रंग की ट्रोल विग"
+    },
+    {
+      "queryId": 105354,
+      "lang": "hi-Latn",
+      "query": "light blue troll wig"
+    },
+    {
+      "queryId": 18339,
+      "lang": "uk",
+      "query": "закладки для книг для жінок"
+    },
+    {
+      "queryId": 18339,
+      "lang": "de",
+      "query": "Lesezeichen für Frauen"
+    },
+    {
+      "queryId": 18339,
+      "lang": "zh",
+      "query": "女士书签"
+    },
+    {
+      "queryId": 18339,
+      "lang": "hi",
+      "query": "महिलाओं के लिए बुकमार्क"
+    },
+    {
+      "queryId": 18339,
+      "lang": "hi-Latn",
+      "query": "ladies ke liye bookmark"
+    },
+    {
+      "queryId": 76144,
+      "lang": "uk",
+      "query": "органічна ортопедична подушка"
+    },
+    {
+      "queryId": 76144,
+      "lang": "de",
+      "query": "Bio orthopädisches Kissen"
+    },
+    {
+      "queryId": 76144,
+      "lang": "zh",
+      "query": "有机矫形枕头"
+    },
+    {
+      "queryId": 76144,
+      "lang": "hi",
+      "query": "ऑर्गेनिक ऑर्थोपेडिक तकिया"
+    },
+    {
+      "queryId": 76144,
+      "lang": "hi-Latn",
+      "query": "organic orthopedic takiya"
+    },
+    {
+      "queryId": 37274,
+      "lang": "uk",
+      "query": "обідок з вушками слона"
+    },
+    {
+      "queryId": 37274,
+      "lang": "de",
+      "query": "Haarreif mit Elefantenohren"
+    },
+    {
+      "queryId": 37274,
+      "lang": "zh",
+      "query": "大象耳朵发箍"
+    },
+    {
+      "queryId": 37274,
+      "lang": "hi",
+      "query": "हाथी के कान वाला हेडबैंड"
+    },
+    {
+      "queryId": 37274,
+      "lang": "hi-Latn",
+      "query": "haathi ke kaan wala headband"
+    },
+    {
+      "queryId": 1601,
+      "lang": "uk",
+      "query": "флакон 10 мл без кулькового аплікатора"
+    },
+    {
+      "queryId": 1601,
+      "lang": "de",
+      "query": "10 ml Rollerflasche ohne Rollerkugel"
+    },
+    {
+      "queryId": 1601,
+      "lang": "zh",
+      "query": "不带滚珠的10毫升滚珠瓶"
+    },
+    {
+      "queryId": 1601,
+      "lang": "hi",
+      "query": "बिना रोलर बॉल वाली 10ml रोलर बोतल"
+    },
+    {
+      "queryId": 1601,
+      "lang": "hi-Latn",
+      "query": "bina roller ball wali 10ml bottle"
+    },
+    {
+      "queryId": 17481,
+      "lang": "uk",
+      "query": "синій костюм для немовляти хлопчика"
+    },
+    {
+      "queryId": 17481,
+      "lang": "de",
+      "query": "blauer Anzug für Baby Jungen"
+    },
+    {
+      "queryId": 17481,
+      "lang": "zh",
+      "query": "男婴蓝色西装"
+    },
+    {
+      "queryId": 17481,
+      "lang": "hi",
+      "query": "छोटे लड़के के लिए नीला सूट"
+    },
+    {
+      "queryId": 17481,
+      "lang": "hi-Latn",
+      "query": "baby boy ke liye blue suit"
+    },
+    {
+      "queryId": 96771,
+      "lang": "uk",
+      "query": "вироби зі спайдерменом для дітей"
+    },
+    {
+      "queryId": 96771,
+      "lang": "de",
+      "query": "Spiderman Bastelsets für Kinder"
+    },
+    {
+      "queryId": 96771,
+      "lang": "zh",
+      "query": "儿童蜘蛛侠手工"
+    },
+    {
+      "queryId": 96771,
+      "lang": "hi",
+      "query": "बच्चों के लिए स्पाइडरमैन क्राफ्ट"
+    },
+    {
+      "queryId": 96771,
+      "lang": "hi-Latn",
+      "query": "bachchon ke liye spiderman craft"
+    },
+    {
+      "queryId": 44043,
+      "lang": "uk",
+      "query": "чохол на galaxy s9 plus з мультяшним малюнком"
+    },
+    {
+      "queryId": 44043,
+      "lang": "de",
+      "query": "Galaxy S9 Plus Hülle Cartoon"
+    },
+    {
+      "queryId": 44043,
+      "lang": "zh",
+      "query": "三星Galaxy S9 Plus卡通手机壳"
+    },
+    {
+      "queryId": 44043,
+      "lang": "hi",
+      "query": "गैलेक्सी s9 प्लस कार्टून कवर"
+    },
+    {
+      "queryId": 44043,
+      "lang": "hi-Latn",
+      "query": "galaxy s9 plus cartoon cover"
+    },
+    {
+      "queryId": 96739,
+      "lang": "uk",
+      "query": "кроп-топ з павуком"
+    },
+    {
+      "queryId": 96739,
+      "lang": "de",
+      "query": "Bauchfreies Top mit Spinne"
+    },
+    {
+      "queryId": 96739,
+      "lang": "zh",
+      "query": "蜘蛛短款上衣"
+    },
+    {
+      "queryId": 96739,
+      "lang": "hi",
+      "query": "मकड़ी वाला क्रॉप टॉप"
+    },
+    {
+      "queryId": 96739,
+      "lang": "hi-Latn",
+      "query": "spider wala crop top"
+    },
+    {
+      "queryId": 41986,
+      "lang": "uk",
+      "query": "акумуляторний масажер для ніг"
+    },
+    {
+      "queryId": 41986,
+      "lang": "de",
+      "query": "Fußmassagegerät mit Akku"
+    },
+    {
+      "queryId": 41986,
+      "lang": "zh",
+      "query": "充电式足部按摩器"
+    },
+    {
+      "queryId": 41986,
+      "lang": "hi",
+      "query": "चार्ज होने वाला पैर मसाजर"
+    },
+    {
+      "queryId": 41986,
+      "lang": "hi-Latn",
+      "query": "rechargeable foot massager"
+    },
+    {
+      "queryId": 40483,
+      "lang": "uk",
+      "query": "захисна сітка для вогнища"
+    },
+    {
+      "queryId": 40483,
+      "lang": "de",
+      "query": "Funkenschutz für Feuerstelle"
+    },
+    {
+      "queryId": 40483,
+      "lang": "zh",
+      "query": "火坑防火网"
+    },
+    {
+      "queryId": 40483,
+      "lang": "hi",
+      "query": "फायर पिट के लिए जाली"
+    },
+    {
+      "queryId": 40483,
+      "lang": "hi-Latn",
+      "query": "fire pit ke liye fire screen"
+    },
+    {
+      "queryId": 70677,
+      "lang": "uk",
+      "query": "рожеві марокканські наволочки 18x18"
+    },
+    {
+      "queryId": 70677,
+      "lang": "de",
+      "query": "Marokkanische Kissenbezüge 18x18 rosa"
+    },
+    {
+      "queryId": 70677,
+      "lang": "zh",
+      "query": "粉色摩洛哥抱枕套18x18"
+    },
+    {
+      "queryId": 70677,
+      "lang": "hi",
+      "query": "गुलाबी मोरक्कन तकिया कवर 18x18"
+    },
+    {
+      "queryId": 70677,
+      "lang": "hi-Latn",
+      "query": "pink moroccan pillow cover 18x18"
+    },
+    {
+      "queryId": 80265,
+      "lang": "uk",
+      "query": "рожевий металевий лоток для паперів"
+    },
+    {
+      "queryId": 80265,
+      "lang": "de",
+      "query": "rosa Metall Briefablage"
+    },
+    {
+      "queryId": 80265,
+      "lang": "zh",
+      "query": "粉色金属文件盘"
+    },
+    {
+      "queryId": 80265,
+      "lang": "hi",
+      "query": "गुलाबी धातु की लेटर ट्रे"
+    },
+    {
+      "queryId": 80265,
+      "lang": "hi-Latn",
+      "query": "pink metal letter tray"
+    },
+    {
+      "queryId": 24252,
+      "lang": "uk",
+      "query": "чохол для телефону з кільцем iphone 8"
+    },
+    {
+      "queryId": 24252,
+      "lang": "de",
+      "query": "iPhone 8 Hülle mit Ringhalter"
+    },
+    {
+      "queryId": 24252,
+      "lang": "zh",
+      "query": "带指环支架的iPhone 8手机壳"
+    },
+    {
+      "queryId": 24252,
+      "lang": "hi",
+      "query": "रिंग होल्डर वाला आईफोन 8 कवर"
+    },
+    {
+      "queryId": 24252,
+      "lang": "hi-Latn",
+      "query": "ring holder wala iphone 8 cover"
+    },
+    {
+      "queryId": 68404,
+      "lang": "uk",
+      "query": "металевий кошик-візок для пошти на колесах"
+    },
+    {
+      "queryId": 68404,
+      "lang": "de",
+      "query": "Metall Postkorb Wagen mit Rollen"
+    },
+    {
+      "queryId": 68404,
+      "lang": "zh",
+      "query": "带轮金属邮件篮推车"
+    },
+    {
+      "queryId": 68404,
+      "lang": "hi",
+      "query": "पहियों वाली धातु की मेल टोकरी गाड़ी"
+    },
+    {
+      "queryId": 68404,
+      "lang": "hi-Latn",
+      "query": "wheels wali metal mail basket cart"
+    },
+    {
+      "queryId": 68476,
+      "lang": "uk",
+      "query": "металізовані топи для жінок"
+    },
+    {
+      "queryId": 68476,
+      "lang": "de",
+      "query": "Metallic Oberteile für Damen"
+    },
+    {
+      "queryId": 68476,
+      "lang": "zh",
+      "query": "女士金属色上衣"
+    },
+    {
+      "queryId": 68476,
+      "lang": "hi",
+      "query": "महिलाओं के लिए मेटैलिक टॉप"
+    },
+    {
+      "queryId": 68476,
+      "lang": "hi-Latn",
+      "query": "ladies ke liye metallic top"
+    },
+    {
+      "queryId": 103771,
+      "lang": "uk",
+      "query": "дитяча постільна білизна зі спортивним принтом"
+    },
+    {
+      "queryId": 103771,
+      "lang": "de",
+      "query": "Sport Bettwäsche für Kleinkinder"
+    },
+    {
+      "queryId": 103771,
+      "lang": "zh",
+      "query": "幼儿运动主题床品"
+    },
+    {
+      "queryId": 103771,
+      "lang": "hi",
+      "query": "छोटे बच्चों के लिए स्पोर्ट्स बेडशीट"
+    },
+    {
+      "queryId": 103771,
+      "lang": "hi-Latn",
+      "query": "toddler ke liye sports bedding"
+    },
+    {
+      "queryId": 79142,
+      "lang": "uk",
+      "query": "персоналізований павербанк"
+    },
+    {
+      "queryId": 79142,
+      "lang": "de",
+      "query": "personalisierte Powerbank"
+    },
+    {
+      "queryId": 79142,
+      "lang": "zh",
+      "query": "个性化定制充电宝"
+    },
+    {
+      "queryId": 79142,
+      "lang": "hi",
+      "query": "नाम वाला पोर्टेबल चार्जर"
+    },
+    {
+      "queryId": 79142,
+      "lang": "hi-Latn",
+      "query": "personalised power bank"
+    },
+    {
+      "queryId": 79190,
+      "lang": "uk",
+      "query": "обприскувач для пестицидів"
+    },
+    {
+      "queryId": 79190,
+      "lang": "de",
+      "query": "Pestizid Sprühgerät"
+    },
+    {
+      "queryId": 79190,
+      "lang": "zh",
+      "query": "农药喷雾器"
+    },
+    {
+      "queryId": 79190,
+      "lang": "hi",
+      "query": "कीटनाशक छिड़कने की मशीन"
+    },
+    {
+      "queryId": 79190,
+      "lang": "hi-Latn",
+      "query": "pesticide spray machine"
+    },
+    {
+      "queryId": 26196,
+      "lang": "uk",
+      "query": "ботильйони на товстому підборі"
+    },
+    {
+      "queryId": 26196,
+      "lang": "de",
+      "query": "Stiefeletten mit Blockabsatz"
+    },
+    {
+      "queryId": 26196,
+      "lang": "zh",
+      "query": "粗跟短靴"
+    },
+    {
+      "queryId": 26196,
+      "lang": "hi",
+      "query": "मोटी हील वाले एंकल बूट"
+    },
+    {
+      "queryId": 26196,
+      "lang": "hi-Latn",
+      "query": "chunky heel wale ankle boots"
+    },
+    {
+      "queryId": 76822,
+      "lang": "uk",
+      "query": "прасувальна дошка на двері"
+    },
+    {
+      "queryId": 76822,
+      "lang": "de",
+      "query": "Bügelbrett für die Tür"
+    },
+    {
+      "queryId": 76822,
+      "lang": "zh",
+      "query": "门挂式熨衣板"
+    },
+    {
+      "queryId": 76822,
+      "lang": "hi",
+      "query": "दरवाज़े पर लगने वाला इस्त्री बोर्ड"
+    },
+    {
+      "queryId": 76822,
+      "lang": "hi-Latn",
+      "query": "door par lagne wala ironing board"
+    },
+    {
+      "queryId": 1135,
+      "lang": "uk",
+      "query": "жіночий пуловер з блискавкою 1/4"
+    },
+    {
+      "queryId": 1135,
+      "lang": "de",
+      "query": "Damen Pullover mit 1/4 Reißverschluss"
+    },
+    {
+      "queryId": 1135,
+      "lang": "zh",
+      "query": "女士四分之一拉链套头衫"
+    },
+    {
+      "queryId": 1135,
+      "lang": "hi",
+      "query": "महिलाओं का 1/4 ज़िप पुलओवर"
+    },
+    {
+      "queryId": 1135,
+      "lang": "hi-Latn",
+      "query": "ladies 1/4 zip pullover"
+    },
+    {
+      "queryId": 8142,
+      "lang": "uk",
+      "query": "повністю білі черевики для дівчат"
+    },
+    {
+      "queryId": 8142,
+      "lang": "de",
+      "query": "komplett weiße Stiefel für Mädchen"
+    },
+    {
+      "queryId": 8142,
+      "lang": "zh",
+      "query": "女孩全白靴子"
+    },
+    {
+      "queryId": 8142,
+      "lang": "hi",
+      "query": "लड़कियों के लिए पूरे सफ़ेद जूते"
+    },
+    {
+      "queryId": 8142,
+      "lang": "hi-Latn",
+      "query": "ladkiyon ke liye full white boots"
+    },
+    {
+      "queryId": 84570,
+      "lang": "uk",
+      "query": "фіолетова фарба для темного волосся без освітлення"
+    },
+    {
+      "queryId": 84570,
+      "lang": "de",
+      "query": "lila Haarfarbe für dunkles Haar ohne Blondierung"
+    },
+    {
+      "queryId": 84570,
+      "lang": "zh",
+      "query": "无需漂白的深色头发紫色染发剂"
+    },
+    {
+      "queryId": 84570,
+      "lang": "hi",
+      "query": "बिना ब्लीच के काले बालों के लिए बैंगनी हेयर डाई"
+    },
+    {
+      "queryId": 84570,
+      "lang": "hi-Latn",
+      "query": "bina bleach dark hair ke liye purple hair dye"
+    },
+    {
+      "queryId": 16277,
+      "lang": "uk",
+      "query": "чорно-золоті намиста для жінок"
+    },
+    {
+      "queryId": 16277,
+      "lang": "de",
+      "query": "schwarz goldene Halsketten für Damen"
+    },
+    {
+      "queryId": 16277,
+      "lang": "zh",
+      "query": "女士黑金项链"
+    },
+    {
+      "queryId": 16277,
+      "lang": "hi",
+      "query": "महिलाओं के लिए काले और सुनहरे हार"
+    },
+    {
+      "queryId": 16277,
+      "lang": "hi-Latn",
+      "query": "ladies ke liye black gold necklace"
+    },
+    {
+      "queryId": 17322,
+      "lang": "uk",
+      "query": "сині значки для рюкзака"
+    },
+    {
+      "queryId": 17322,
+      "lang": "de",
+      "query": "blaue Anstecker für Rucksack"
+    },
+    {
+      "queryId": 17322,
+      "lang": "zh",
+      "query": "蓝色背包徽章"
+    },
+    {
+      "queryId": 17322,
+      "lang": "hi",
+      "query": "बैग के लिए नीले पिन"
+    },
+    {
+      "queryId": 17322,
+      "lang": "hi-Latn",
+      "query": "backpack ke liye blue pins"
+    }
+  ],
+  "budget": [
+    {
+      "query": "yard games for adults",
+      "maxPriceCents": 3000
+    },
+    {
+      "query": "pool cue",
+      "maxPriceCents": 5000
+    },
+    {
+      "query": "trolley backpack",
+      "maxPriceCents": 4000
+    },
+    {
+      "query": "foot massager rechargeable",
+      "maxPriceCents": 6000
+    },
+    {
+      "query": "chunky heel ankle boots",
+      "maxPriceCents": 8000
+    },
+    {
+      "query": "organic orthopedic pillow",
+      "maxPriceCents": 5000
+    },
+    {
+      "query": "pesticide sprayer",
+      "maxPriceCents": 3000
+    },
+    {
+      "query": "over door ironing board",
+      "maxPriceCents": 4000
+    },
+    {
+      "query": "laundry hamper without lid",
+      "maxPriceCents": 2500
+    },
+    {
+      "query": "minimalist wallet with money clip",
+      "maxPriceCents": 2000
+    }
+  ],
+  "outOfCatalog": [
+    "plane tickets to paris",
+    "car insurance quote",
+    "pizza delivery near me",
+    "hotel booking for tonight",
+    "doctor appointment",
+    "mortgage calculator",
+    "train schedule",
+    "haircut appointment",
+    "used car for sale",
+    "flight status"
+  ],
+  "verticalTraps": [
+    {
+      "query": "ibuprofen 400mg",
+      "mustNotMatch": "\\b(tire|tyre)s?\\b"
+    },
+    {
+      "query": "car tires 205/55 r16",
+      "mustNotMatch": "\\b(pills?|tablets?|capsules?|ibuprofen)\\b"
+    },
+    {
+      "query": "baby formula",
+      "mustNotMatch": "\\b(beer|wine|vodka|whiskey)\\b"
+    },
+    {
+      "query": "iphone case",
+      "mustNotMatch": "\\b(suitcase|pillowcase|briefcase)\\b"
+    },
+    {
+      "query": "mouse for laptop",
+      "mustNotMatch": "\\b(trap|traps|poison|rodent)\\b"
+    },
+    {
+      "query": "apple watch band",
+      "mustNotMatch": "\\b(fruit|apples)\\b"
+    },
+    {
+      "query": "screen protector for iphone",
+      "mustNotMatch": "\\b(sunscreen|fire screen|window screen)\\b"
+    },
+    {
+      "query": "bass guitar strings",
+      "mustNotMatch": "\\b(fishing|lure|lures)\\b"
+    },
+    {
+      "query": "printer ink",
+      "mustNotMatch": "\\btattoo\\b"
+    },
+    {
+      "query": "nail polish",
+      "mustNotMatch": "\\b(hammer|screws?|nailer)\\b"
+    }
+  ]
+}

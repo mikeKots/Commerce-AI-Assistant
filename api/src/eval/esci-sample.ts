@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import type { NewProduct } from '../products/products.schema.js';
 
 // ESCI products parquet columns we read.
@@ -70,4 +71,17 @@ export function toProduct(row: EsciProductRow): NewProduct | null {
     // ESCI has no prices: synthetic but reproducible, for budget checks.
     priceCents: 500 + (fnv1a(row.product_id) % 49500),
   };
+}
+
+export type Label = 'E' | 'S' | 'C' | 'I';
+export interface Judgment {
+  queryId: number;
+  query: string;
+  labels: Record<string, Label>; // sku (ASIN) → label
+}
+
+export const CACHE_DIR = join(import.meta.dirname, '../../.cache/esci');
+
+export function judgmentsPath(seed: number, queries: number): string {
+  return join(CACHE_DIR, `judgments-${seed}-${queries}.json`);
 }
