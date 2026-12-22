@@ -91,3 +91,35 @@ describe('envSchema spend caps and prices', () => {
     expect(parse(name, '-0.1').success).toBe(false);
   });
 });
+
+describe('envSchema TRUST_PROXY', () => {
+  it.each([
+    ['absent = trust nobody', undefined, []],
+    ['empty = trust nobody', '', []],
+    ['one address', '10.0.0.5', ['10.0.0.5']],
+    [
+      'a list with spaces',
+      'loopback, 172.18.0.0/16, fd00::/8',
+      ['loopback', '172.18.0.0/16', 'fd00::/8'],
+    ],
+  ])('%s', (_, value, expected) => {
+    expect(
+      envSchema.parse({ ...base, TRUST_PROXY: value }).TRUST_PROXY,
+    ).toEqual(expected);
+  });
+
+  // Trusting everyone (or a hop count) lets a direct caller forge their IP.
+  it.each([
+    ['true'],
+    ['1'],
+    ['*'],
+    ['0.0.0.0/0'],
+    ['::/0'],
+    ['nginx'],
+    ['10.0.0.5, true'],
+  ])('rejects %j', (value) => {
+    expect(envSchema.safeParse({ ...base, TRUST_PROXY: value }).success).toBe(
+      false,
+    );
+  });
+});

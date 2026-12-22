@@ -44,27 +44,28 @@ curl localhost:3000/health
 Environment variables are validated at startup (`src/config/env.schema.ts`);
 the app refuses to start if one is invalid.
 
-| Variable                     | Required | Default                         | Notes                                                                                                       |
-| ---------------------------- | -------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`               | yes      | —                               | `postgres://user:pass@host:5432/db`                                                                         |
-| `PORT`                       | no       | `3000`                          |                                                                                                             |
-| `NODE_ENV`                   | no       | `development`                   | `development` \| `test` \| `production`                                                                     |
-| `VOYAGE_API_KEY`             | no       | —                               | Voyage AI key → model `voyage-4` (1024 dims)                                                                |
-| `EMBEDDINGS_URL`             | no       | —                               | Any OpenAI-compatible `/v1` endpoint, e.g. Ollama                                                           |
-| `EMBEDDINGS_MODEL`           | no       | `bge-m3`                        | Model name for `EMBEDDINGS_URL`                                                                             |
-| `RATE_LIMIT_PER_MINUTE`      | no       | `100`                           | Requests per minute per client, all routes                                                                  |
-| `PAID_RATE_LIMIT_PER_MINUTE` | no       | `20`                            | Extra limit on routes that call a paid provider (search)                                                    |
-| `VECTOR_MAX_DISTANCE`        | no       | built-in per model              | Max cosine distance (0 < x < 2) for vector matches; overrides the built-in value. Invalid → app won't start |
-| `REINDEX_CRON`               | no       | `*/5 * * * *`                   | When to embed new/changed products (server time zone); empty = off. Invalid → app won't start               |
-| `ANTHROPIC_API_KEY`          | no       | —                               | Agent LLM: Claude (`claude-haiku-5-5`). An API key from console.anthropic.com, not a claude.ai subscription |
-| `CHAT_URL`                   | no       | —                               | Agent LLM: any OpenAI-compatible `/v1` endpoint, e.g. Ollama `http://localhost:11434/v1`                    |
-| `CHAT_MODEL`                 | no       | `claude-haiku-5-5` / `qwen3:8b` | Model for the provider above                                                                                |
-| `AGENT_SPEND_CAP_USD_DAILY`  | no       | — (no cap)                      | Daily agent spend limit, USD, all instances; over it `/agent/chat` answers 503. See [Spend cap](#spend-cap) |
-| `SEARCH_SPEND_CAP_USD_DAILY` | no       | — (no cap)                      | Daily search embedding spend limit, USD; over it search is full-text (+ cached queries)                     |
-| `CHAT_PRICE_INPUT`           | no       | built-in                        | Chat model price, USD per 1M input tokens; with `CHAT_PRICE_OUTPUT` overrides the built-in price            |
-| `CHAT_PRICE_OUTPUT`          | no       | built-in                        | Chat model price, USD per 1M output tokens                                                                  |
-| `CHAT_PRICE_CACHED_INPUT`    | no       | `CHAT_PRICE_INPUT`              | Chat model price, USD per 1M cached input tokens                                                            |
-| `EMBEDDINGS_PRICE_INPUT`     | no       | built-in                        | Embedding model price, USD per 1M tokens; overrides the built-in price                                      |
+| Variable                     | Required | Default                         | Notes                                                                                                                                                     |
+| ---------------------------- | -------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`               | yes      | —                               | `postgres://user:pass@host:5432/db`                                                                                                                       |
+| `PORT`                       | no       | `3000`                          |                                                                                                                                                           |
+| `NODE_ENV`                   | no       | `development`                   | `development` \| `test` \| `production`                                                                                                                   |
+| `VOYAGE_API_KEY`             | no       | —                               | Voyage AI key → model `voyage-4` (1024 dims)                                                                                                              |
+| `EMBEDDINGS_URL`             | no       | —                               | Any OpenAI-compatible `/v1` endpoint, e.g. Ollama                                                                                                         |
+| `EMBEDDINGS_MODEL`           | no       | `bge-m3`                        | Model name for `EMBEDDINGS_URL`                                                                                                                           |
+| `RATE_LIMIT_PER_MINUTE`      | no       | `100`                           | Requests per minute per client, all routes                                                                                                                |
+| `PAID_RATE_LIMIT_PER_MINUTE` | no       | `20`                            | Extra limit on routes that call a paid provider (search)                                                                                                  |
+| `TRUST_PROXY`                | no       | — (none)                        | Reverse proxies in front of the API: IPs, CIDR ranges or `loopback`/`uniquelocal`, comma-separated. See [Behind a reverse proxy](#behind-a-reverse-proxy) |
+| `VECTOR_MAX_DISTANCE`        | no       | built-in per model              | Max cosine distance (0 < x < 2) for vector matches; overrides the built-in value. Invalid → app won't start                                               |
+| `REINDEX_CRON`               | no       | `*/5 * * * *`                   | When to embed new/changed products (server time zone); empty = off. Invalid → app won't start                                                             |
+| `ANTHROPIC_API_KEY`          | no       | —                               | Agent LLM: Claude (`claude-haiku-5-5`). An API key from console.anthropic.com, not a claude.ai subscription                                               |
+| `CHAT_URL`                   | no       | —                               | Agent LLM: any OpenAI-compatible `/v1` endpoint, e.g. Ollama `http://localhost:11434/v1`                                                                  |
+| `CHAT_MODEL`                 | no       | `claude-haiku-5-5` / `qwen3:8b` | Model for the provider above                                                                                                                              |
+| `AGENT_SPEND_CAP_USD_DAILY`  | no       | — (no cap)                      | Daily agent spend limit, USD, all instances; over it `/agent/chat` answers 503. See [Spend cap](#spend-cap)                                               |
+| `SEARCH_SPEND_CAP_USD_DAILY` | no       | — (no cap)                      | Daily search embedding spend limit, USD; over it search is full-text (+ cached queries)                                                                   |
+| `CHAT_PRICE_INPUT`           | no       | built-in                        | Chat model price, USD per 1M input tokens; with `CHAT_PRICE_OUTPUT` overrides the built-in price                                                          |
+| `CHAT_PRICE_OUTPUT`          | no       | built-in                        | Chat model price, USD per 1M output tokens                                                                                                                |
+| `CHAT_PRICE_CACHED_INPUT`    | no       | `CHAT_PRICE_INPUT`              | Chat model price, USD per 1M cached input tokens                                                                                                          |
+| `EMBEDDINGS_PRICE_INPUT`     | no       | built-in                        | Embedding model price, USD per 1M tokens; overrides the built-in price                                                                                    |
 
 Embedding provider: `VOYAGE_API_KEY` wins if both are set; with neither, the
 app still runs and search is full-text only. Empty values count as unset.
@@ -258,6 +259,35 @@ paid limit). Responses carry `X-RateLimit-Limit` / `-Remaining` / `-Reset`
 don't get `429`. A request with a bad key is rejected (`401`) before it is
 counted. New routes that call an LLM or embeddings: tag them
 `@PaidProviderCall()`.
+
+### Behind a reverse proxy
+
+Behind nginx or another proxy every request comes from the proxy's IP, so all
+anonymous shoppers would share one budget. Set `TRUST_PROXY` to the address the
+API sees the proxy connect from, and it counts the shopper's IP from
+`X-Forwarded-For` instead:
+
+| Setup                                        | `TRUST_PROXY`              |
+| -------------------------------------------- | -------------------------- |
+| nginx and the API on one machine, no Docker  | `loopback`                 |
+| `docker-compose.prod.yml`, nginx on the host | `uniquelocal`              |
+| proxy on another machine                     | its IP, e.g. `10.0.0.5`    |
+| CDN in front of nginx                        | the above + the CDN ranges |
+
+```nginx
+location /assistant/ {
+  proxy_pass http://127.0.0.1:3000/;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+}
+```
+
+- The header is believed only from the listed addresses. `true`, `*`, hop
+  counts and `/0` are refused at startup: they let a caller forge its IP and
+  escape the limit.
+- `uniquelocal` trusts all private addresses. Keep the API on `127.0.0.1` with
+  it, so only this machine can connect.
+- A store backend that calls the API for its shoppers should send an API key;
+  all its calls then share that key's budget, so raise the limits to fit.
 
 ## Spend visibility
 
@@ -546,7 +576,8 @@ docker compose -f docker-compose.prod.yml exec api node dist/auth/api-key.cli.js
   [Configuration](#configuration)); run `up` again to apply them.
   `DATABASE_URL`, `PORT` and `NODE_ENV` are set by the compose file.
 - The API listens on `127.0.0.1:3000` only, over plain HTTP. For browsers, put
-  it behind the store's web server with HTTPS. `API_LISTEN` changes the
+  it behind the store's web server with HTTPS and set
+  [`TRUST_PROXY`](#behind-a-reverse-proxy). `API_LISTEN` changes the
   address; a store running in its own containers can join the
   `commerce-ai-assistant_default` network and call `http://api:3000`.
 - Postgres has no published port. Its password is fixed when the data volume
@@ -597,9 +628,6 @@ fresh Postgres: migrations from the image, `/health`, exit code 0 after
 > - Rate-limit counters live in memory: each instance counts on its own
 >   (N instances → N× the limit) and a restart resets them. Several
 >   instances need a shared store (Redis).
-> - Behind a reverse proxy, anonymous clients are counted by the proxy's IP
->   (all share one budget) until Express `trust proxy` is set for that proxy.
->   Clients with an API key are not affected.
 > - Each reindex run reads every product to compare hashes: fine for
 >   thousands, slow for hundreds of thousands (fix: an `updated_at`
 >   watermark, planned with catalog sync).

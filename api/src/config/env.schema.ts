@@ -12,6 +12,18 @@ const price = () => optionalNumber(z.number().min(0));
 // USD per UTC day, all instances. Unset = no cap.
 const cap = () => optionalNumber(z.number().positive());
 
+// An address, a CIDR range, or one of Express' named private ranges. No `true`,
+// hop counts or /0: a caller reaching the API directly could forge its IP.
+const proxyAddress = z
+  .union([
+    z.enum(['loopback', 'linklocal', 'uniquelocal']),
+    z.ipv4(),
+    z.ipv6(),
+    z.cidrv4(),
+    z.cidrv6(),
+  ])
+  .refine((v) => !v.endsWith('/0'), { message: 'must not trust everyone' });
+
 export const envSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
@@ -36,6 +48,18 @@ export const envSchema = z.object({
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(100),
   // Stricter limit for routes that call a paid AI provider (search embeds every query).
   PAID_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(20),
+  // Reverse proxies whose X-Forwarded-For is believed, comma-separated.
+  // Empty = none: clients are counted by the connecting IP.
+  TRUST_PROXY: z
+    .string()
+    .default('')
+    .transform((v) =>
+      v
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(proxyAddress)),
   // Max cosine distance for vector matches (0 < x < 2); overrides the
   // built-in per-model value. Empty/unset = built-in (none for most models).
   VECTOR_MAX_DISTANCE: z.preprocess(
