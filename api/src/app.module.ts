@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AiModule } from '@nestjs/ai';
@@ -22,6 +22,9 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { LocksModule } from '@nestjs/locks';
 import { LockStoreModule } from './locks/lock-store.module.js';
 import { McpModule } from '@nestjs/mcp';
+import { usageHooks } from './usage/usage-hooks.js';
+import { UsageMeter } from './usage/usage-meter.js';
+import { UsageModule } from './usage/usage.module.js';
 import { Authenticate } from '@nestjs/authentication';
 
 // Only the provider vars: both selectors ignore everything else.
@@ -52,20 +55,28 @@ function aiEnv(config: ConfigService<Env, true>) {
     ConditionalModule.registerWhen(
       AiModule.forRootAsync({
         isGlobal: true,
-        inject: [ConfigService],
-        useFactory: (config: ConfigService<Env, true>) => {
+        imports: [UsageModule],
+        inject: [ConfigService, UsageMeter],
+        useFactory: (config: ConfigService<Env, true>, meter: UsageMeter) => {
           const env = aiEnv(config);
           const embedding = selectEmbeddingModel(env);
-          const chat = selectChatModel(env);
+          const logger = new Logger('ChatModel');
+          const chat = selectChatModel(env, (message) => logger.warn(message));
           return {
             // retry: false → a search query fails fast and falls back to full-text.
             // Re-index can override per call: aiService.embedMany({ ..., retry: { attempts: 3 } }).
             ...(embedding && {
               embeddingModels: {
-                default: { model: embedding.model, retry: false },
+                default: {
+                  model: embedding.model,
+                  pricing: embedding.pricing,
+                  retry: false,
+                },
               },
             }),
             ...(chat && { models: { default: chat } }),
+            // Every paid call is added to the daily totals (provider_usage_daily).
+            ...usageHooks(meter),
           };
         },
       }),
@@ -78,6 +89,8 @@ function aiEnv(config: ConfigService<Env, true>) {
     LocksModule.forRoot(),
     LockStoreModule,
     HealthModule,
+    // Also here: GET /usage must exist even with no provider (no AiModule).
+    UsageModule,
     ProductsModule,
     EmbeddingsModule,
     ReindexJobModule,
