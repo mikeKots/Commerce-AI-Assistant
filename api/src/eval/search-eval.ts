@@ -8,7 +8,7 @@ import { sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Product } from '../products/products.schema.js';
 import { assertEvalDatabase } from './eval-db.js';
-import { judgmentsPath, type Judgment } from './esci-sample.js';
+import { CACHE_DIR, judgmentsPath, type Judgment } from './esci-sample.js';
 import { ndcgAt10, percentile, recallAt10 } from './search-metrics.js';
 
 // Scores /products/search and /products/suggest on the ESCI subset loaded by
@@ -32,6 +32,9 @@ const { values } = parseArgs({
     mode: { type: 'string', default: 'search,suggest' },
     json: { type: 'string' },
     'latency-only': { type: 'boolean', default: false },
+    // Experiment: also search an English translation of each foreign query
+    // (local Ollama chat model; translations cached in .cache/esci).
+    translate: { type: 'boolean', default: false },
   },
 });
 
@@ -89,6 +92,49 @@ const mean = (xs: (number | null)[]) => {
 const pts = (x: number) => (Number.isNaN(x) ? '-' : (x * 100).toFixed(1));
 
 type Run = (q: string, maxPriceCents?: number) => Promise<Product[]>;
+
+const TRANSLATE_MODEL = process.env.CHAT_MODEL || 'qwen3:8b';
+const translationsFile = join(
+  CACHE_DIR,
+  `translations-${TRANSLATE_MODEL.replace(/[^\w.-]/g, '_')}.json`,
+);
+const translations: Record<string, string> = existsSync(translationsFile)
+  ? (JSON.parse(readFileSync(translationsFile, 'utf8')) as Record<
+      string,
+      string
+    >)
+  : {};
+
+async function translate(q: string): Promise<string> {
+  if (translations[q]) return translations[q];
+  const base = process.env.CHAT_URL || process.env.EMBEDDINGS_URL;
+  if (!base)
+    throw new Error('--translate needs CHAT_URL or EMBEDDINGS_URL (Ollama)');
+  const res = await fetch(`${base}/chat/completions`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      model: TRANSLATE_MODEL,
+      reasoning_effort: 'none', // qwen3 thinks for seconds otherwise
+      temperature: 0,
+      messages: [
+        {
+          role: 'system',
+          content:
+            'Translate the shopping search query to English. Keep brand names, model numbers and sizes. Reply with the translation only.',
+        },
+        { role: 'user', content: q },
+      ],
+    }),
+  });
+  if (!res.ok) throw new Error(`translate: HTTP ${res.status}`);
+  const body = (await res.json()) as {
+    choices: { message: { content: string } }[];
+  };
+  translations[q] = body.choices[0].message.content.trim();
+  await writeFile(translationsFile, JSON.stringify(translations, null, 2));
+  return translations[q];
+}
 
 async function timed(
   run: Run,
@@ -159,6 +205,24 @@ async function evaluate(mode: string) {
     );
     row['foreign recall'] = pts(mean([...foreign.values()].flat()));
     for (const [lang, rs] of foreign) row[`recall ${lang}`] = pts(mean(rs));
+
+    if (values.translate) {
+      const translated = new Map<string, (number | null)[]>();
+      for (const c of cases.multilingual) {
+        const j = byId.get(c.queryId);
+        if (!j) continue;
+        const skus = (await run(await translate(c.query))).map((r) => r.sku);
+        translated.set(c.lang, [
+          ...(translated.get(c.lang) ?? []),
+          recallAt10(skus, j.labels),
+        ]);
+      }
+      row['foreign recall (translated)'] = pts(
+        mean([...translated.values()].flat()),
+      );
+      for (const [lang, rs] of translated)
+        row[`recall ${lang} (translated)`] = pts(mean(rs));
+    }
 
     const { rows: skuRows } = await db.execute<{ sku: string }>(
       sql`select sku from products order by md5(sku || ${values.seed}) limit 20`,

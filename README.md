@@ -13,6 +13,7 @@ Magento is the first, with Shopify and WooCommerce planned.
 | Full-text search  | ✅ done | PostgreSQL `tsvector`: exact SKUs and words                          |
 | Vector search     | ✅ done | pgvector + HNSW; Voyage AI or any OpenAI-compatible server (Ollama)  |
 | Hybrid ranking    | ✅ done | Reciprocal Rank Fusion of both; falls back to full-text              |
+| Search quality    | ✅ done | ESCI eval: nDCG, multilingual recall, calibrated relevance threshold |
 | Suggest           | ✅ done | as-you-type by name/SKU prefix, typo-tolerant, no provider calls     |
 | API-key auth      | ✅ done | writes need a key, reads work without one                            |
 | Rate limiting     | ✅ done | per key or IP; stricter limit on search (paid embedding calls)       |
@@ -46,7 +47,7 @@ That is full-text only. For meaning-based search, stop the server (Ctrl+C)
 and add a free local model:
 
 ```bash
-ollama pull nomic-embed-text
+ollama pull bge-m3
 echo 'EMBEDDINGS_URL=http://localhost:11434/v1' >> .env
 npm run embeddings:reindex
 npm run start:dev

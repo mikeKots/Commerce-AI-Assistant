@@ -188,6 +188,28 @@ describe('Products (e2e)', () => {
       expect(await searchSkus('jackets')).toEqual(['C1']);
     });
 
+    // Full-text only (no provider): long shopper queries rarely contain
+    // every word of a product, so words are OR-ed and ranked (ESCI eval:
+    // nDCG 33.8 with AND → 49.4 with OR).
+    it('finds a product that has only some of the query words', async () => {
+      await createProduct('C1', { name: 'Wool Coat' });
+      expect(await searchSkus('wool coat for cold winter')).toEqual(['C1']);
+    });
+
+    it('ranks a product with more of the query words first', async () => {
+      // Lower-ranked row first, so id order alone would fail the test.
+      await createProduct('SOCKS', { name: 'Wool Socks' });
+      await createProduct('COAT', { name: 'Wool Coat' });
+      expect(await searchSkus('wool coat')).toEqual(['COAT', 'SOCKS']);
+    });
+
+    it.each([['the'], ['http://x.com/a?b=1&c=2'], ['a & b | !c']])(
+      'odd query %j → 200, no error',
+      async (q) => {
+        await searchSkus(q); // asserts 200
+      },
+    );
+
     it('ranks name match above description match', async () => {
       // Insert the LOWER-ranked row first: if ranking is removed,
       // the id tie-break returns insertion order and the test fails.

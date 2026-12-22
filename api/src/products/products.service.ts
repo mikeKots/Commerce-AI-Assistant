@@ -87,22 +87,31 @@ export class ProductsService {
   async suggest(q: string, limit: number): Promise<Product[]> {
     // Escape LIKE wildcards so "%" and "_" match themselves.
     const skuPrefix = q.toLowerCase().replace(/[\\%_]/g, '\\$&') + '%';
-    const skuMatch = sql`lower(${products.sku}) like ${skuPrefix}`;
     return this.db.transaction(async (tx) => {
       // Default 0.6 misses one-letter typos in short words ("parca" = 0.5).
       await tx.execute(
         sql`set local pg_trgm.word_similarity_threshold = ${sql.raw(String(WORD_SIMILARITY))}`,
       );
-      return tx
+      // Two indexed queries instead of one OR: each stops after `limit` rows.
+      const bySku = await tx
         .select(productColumns)
         .from(products)
-        .where(sql`${skuMatch} or ${q} <% ${products.name}`)
-        .orderBy(
-          sql`${skuMatch} desc`,
-          sql`word_similarity(${q}, ${products.name}) desc`,
-          asc(products.id),
-        )
+        .where(sql`lower(${products.sku}) like ${skuPrefix}`)
+        .orderBy(sql`lower(${products.sku})`)
         .limit(limit);
+      // Order by distance only: an id tie-break would sort every name at
+      // distance 0 (thousands for "black") and lose the index order.
+      const byName = await tx
+        .select(productColumns)
+        .from(products)
+        .where(sql`${q} <% ${products.name}`)
+        .orderBy(sql`${q} <<-> ${products.name}`)
+        .limit(limit);
+      const seen = new Set(bySku.map((p) => p.id));
+      return [...bySku, ...byName.filter((p) => !seen.has(p.id))].slice(
+        0,
+        limit,
+      );
     });
   }
 
@@ -148,6 +157,7 @@ export class ProductsService {
       const { rows } = await tx.execute<{ id: number; score: number }>(sql`
         with fts as (
           select ${products.id} as id,
+                 lower(${products.sku}) = lower(${q}) as exact_sku,
                  row_number() over (order by ts_rank(${products.search}, ${tsq}) desc, ${products.id}) as rank
           from ${products}
           where ${products.search} @@ ${tsq} and ${withinBudget}
@@ -174,7 +184,9 @@ export class ProductsService {
              + coalesce(1.0 / (${RRF_K} + vec.rank), 0) as score
         from fts
         full outer join vec on vec.id = fts.id
-        order by score desc, id
+        -- An exact SKU is what the shopper asked for: never lose it to a
+        -- vector neighbour with an equal RRF score.
+        order by coalesce(fts.exact_sku, false) desc, score desc, id
         limit ${limit}
       `);
       return rows;
@@ -199,8 +211,13 @@ export class ProductsService {
   ): Promise<Product[]> {
     // One user string → two tsqueries, OR-ed: simple matches codes, english matches words.
     // ${q} is sent as a bind parameter, never concatenated → no SQL injection.
-    const query = sql`(websearch_to_tsquery('english', ${q})
-                    || websearch_to_tsquery('simple', ${q}))`;
+    // Words are OR-ed too (any word matches, ts_rank puts more matches first):
+    // with no vector list, AND loses most long queries (ESCI eval: nDCG
+    // 33.8 → 49.4). Hybrid keeps AND: there OR noise costs ~3 points.
+    // ' & ' with spaces = the operator; a lexeme never contains spaces.
+    const anyWord = (config: string) =>
+      sql`replace(plainto_tsquery(${config}::regconfig, ${q})::text, ' & ', ' | ')::tsquery`;
+    const query = sql`(${anyWord('english')} || ${anyWord('simple')})`;
 
     return this.db
       .select(productColumns)

@@ -30,15 +30,15 @@ describe('selectEmbeddingModel', () => {
     expect(describeModel(selected?.model).provider).toBe('voyage.embedding');
   });
 
-  it('picks the OpenAI-compatible provider with nomic-embed-text by default', () => {
+  it('picks the OpenAI-compatible provider with bge-m3 by default', () => {
     const selected = selectEmbeddingModel({
       EMBEDDINGS_URL: 'http://localhost:11434/v1',
     });
 
-    expect(selected?.id).toBe('nomic-embed-text');
+    expect(selected?.id).toBe('bge-m3');
     expect(describeModel(selected?.model)).toEqual({
       provider: 'local.embedding',
-      modelId: 'nomic-embed-text',
+      modelId: 'bge-m3',
     });
   });
 
@@ -58,7 +58,7 @@ describe('selectEmbeddingModel', () => {
       EMBEDDINGS_MODEL: '',
     });
 
-    expect(selected?.id).toBe('nomic-embed-text');
+    expect(selected?.id).toBe('bge-m3');
   });
 
   it('returns null when nothing is configured', () => {

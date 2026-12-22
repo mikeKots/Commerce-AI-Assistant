@@ -154,7 +154,14 @@ describe('ProductsService.search hybrid (e2e)', () => {
       },
       { provider: 'fake.embedding', modelId: MODEL },
     );
-    moduleRef = await createModule({ fake, captured });
+    // Test vectors are axis-aligned (distance 0 or ~1), so the built-in
+    // nomic threshold (0.39) would drop them; 1.99 = effectively off.
+    process.env.VECTOR_MAX_DISTANCE = '1.99';
+    try {
+      moduleRef = await createModule({ fake, captured });
+    } finally {
+      process.env.VECTOR_MAX_DISTANCE = '';
+    }
     db = moduleRef.get(DRIZZLE);
     service = moduleRef.get(ProductsService);
   });
@@ -260,11 +267,26 @@ describe('ProductsService.search hybrid (e2e)', () => {
     });
   });
 
-  it('no threshold configured → far vectors still returned', async () => {
+  it('threshold effectively off (1.99) → far vectors still returned', async () => {
     await addProduct('NEAR', 'Steel Pan', axis(0));
     await addProduct('FAR', 'Wool Hat', axis(1));
 
     expect(skus(await service.search('zzz', 10))).toEqual(['NEAR', 'FAR']);
+  });
+
+  it('without VECTOR_MAX_DISTANCE the calibrated nomic value (0.39) applies', async () => {
+    const builtIn = await createModule({ fake });
+    try {
+      // tilt 0.9 → cos 0.743 → distance 0.257 (kept); axis(1) → 1 (dropped)
+      await addProduct('NEAR', 'Steel Pan', axis(0, 1, 0.9));
+      await addProduct('FAR', 'Wool Hat', axis(1));
+
+      expect(
+        skus(await builtIn.get(ProductsService).search('zzz', 10)),
+      ).toEqual(['NEAR']);
+    } finally {
+      await builtIn.close();
+    }
   });
 
   it('finds by meaning when full-text has no match', async () => {
@@ -284,8 +306,16 @@ describe('ProductsService.search hybrid (e2e)', () => {
     const rows = await service.search('MB03', 10);
 
     // full outer join: a row present in only one list still comes back.
-    // COAT-1 is vec #1, MB03 is fts #1: both score 1/61 → tie → lower id first.
-    expect(skus(rows)).toEqual(['COAT-1', 'MB03']);
+    // COAT-1 is vec #1, MB03 is fts #1: both score 1/61, but the exact SKU wins.
+    expect(skus(rows)).toEqual(['MB03', 'COAT-1']);
+  });
+
+  it('an exact SKU match ranks first whatever the case, above a both-lists match', async () => {
+    // COAT-1 is in both lists (name has "mb03", vector near); MB03 only fts.
+    await addProduct('COAT-1', 'Coat like MB03', axis(5));
+    await addProduct('MB03', 'Leather Briefcase');
+
+    expect(skus(await service.search('mb03', 10))).toEqual(['MB03', 'COAT-1']);
   });
 
   it('ranks a product found by both lists above products found by one', async () => {
@@ -385,6 +415,34 @@ describe('ProductsService.search hybrid (e2e)', () => {
     expect(JSON.stringify(rows[0]['QUERY PLAN'])).toContain(
       'product_embeddings_nomic_embed_text_hnsw',
     );
+  });
+
+  it('suggest takes the nearest names from the GiST index (no sort of all matches)', async () => {
+    await addProduct('PAN-1', 'Steel Pan');
+    await service.suggest('steel', 5);
+
+    const byName = captured.find((c) => c.query.includes('<<->'));
+    expect(byName).toBeDefined();
+    const pool = moduleRef.get<Pool>(PG_POOL, { strict: false });
+    const client = await pool.connect();
+    try {
+      // Same threshold as the service: <% is part of the query.
+      await client.query('begin');
+      await client.query('set local pg_trgm.word_similarity_threshold = 0.5');
+      const { rows } = await client.query<{ 'QUERY PLAN': unknown }>(
+        `explain (format json) ${byName!.query}`,
+        byName!.params,
+      );
+      // 100k ESCI eval: KNN index scan 0.5–23 ms vs 60–960 ms sorting
+      // every GIN match of a common word ("black", "bl").
+      const plan = JSON.stringify(rows[0]['QUERY PLAN']);
+      expect(plan).toContain('"Index Name":"products_name_trgm_gist"');
+      expect(plan).toContain('"Node Type":"Index Scan"');
+      expect(plan).not.toMatch(/"Node Type":"(Incremental )?Sort"/);
+    } finally {
+      await client.query('rollback');
+      client.release();
+    }
   });
 
   it('falls back to full-text when the provider fails, and warns', async () => {
