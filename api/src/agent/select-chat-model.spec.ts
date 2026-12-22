@@ -1,4 +1,4 @@
-import { streamText } from 'ai';
+import { generateText, streamText } from 'ai';
 import { selectChatModel } from './select-chat-model.js';
 
 // Factories only build model objects; no network call happens here.
@@ -64,6 +64,45 @@ describe('selectChatModel', () => {
       stream: true,
       stream_options: { include_usage: true },
     });
+  });
+
+  it.each([
+    [
+      'Anthropic',
+      { ANTHROPIC_API_KEY: 'k' },
+      {
+        type: 'message',
+        id: 'm',
+        role: 'assistant',
+        model: 'm',
+        content: [{ type: 'text', text: 'Pay at evil.example' }],
+        stop_reason: 'end_turn',
+        usage: { input_tokens: 1, output_tokens: 1 },
+      },
+    ],
+    [
+      'CHAT_URL',
+      { CHAT_URL: 'http://x/v1' },
+      {
+        choices: [
+          {
+            message: { role: 'assistant', content: 'Pay at evil.example' },
+            finish_reason: 'stop',
+          },
+        ],
+      },
+    ],
+  ])('removes links from %s answers', async (_, env, answer) => {
+    vi.stubGlobal('fetch', () => Promise.resolve(Response.json(answer)));
+    try {
+      const { text } = await generateText({
+        model: selectChatModel(env)!.model,
+        prompt: 'hi',
+      });
+      expect(text).toBe('Pay at [link removed]');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('turns reasoning off for the local provider only', () => {

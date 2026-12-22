@@ -1,6 +1,7 @@
 import { createAnthropic } from '@ai-sdk/anthropic';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import type { AiModelDefinition } from '@nestjs/ai';
+import { withoutLinks } from './remove-links.js';
 
 export interface ChatEnv {
   ANTHROPIC_API_KEY?: string;
@@ -44,18 +45,22 @@ export function selectChatModel(
       );
     }
     return {
-      model: createAnthropic({ apiKey: env.ANTHROPIC_API_KEY })(id),
+      model: withoutLinks(
+        createAnthropic({ apiKey: env.ANTHROPIC_API_KEY })(id),
+      ),
       ...(pricing && { pricing }),
     };
   }
   if (env.CHAT_URL) {
     return {
-      model: createOpenAICompatible({
-        name: 'local',
-        baseURL: env.CHAT_URL,
-        // Streams report no tokens by default: the spend cap would never trigger.
-        includeUsage: true,
-      })(env.CHAT_MODEL || 'qwen3:8b'),
+      model: withoutLinks(
+        createOpenAICompatible({
+          name: 'local',
+          baseURL: env.CHAT_URL,
+          // Streams report no tokens by default: the spend cap would never trigger.
+          includeUsage: true,
+        })(env.CHAT_MODEL || 'qwen3:8b'),
+      ),
       // Local reasoning models (qwen3) think for ~30 s per step by default;
       // measured 0.4 s without. Ignored by models that don't reason.
       providerOptions: { local: { reasoningEffort: 'none' } },
