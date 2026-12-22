@@ -27,7 +27,9 @@ export function selectEmbeddingModel(
     };
   }
   if (env.EMBEDDINGS_URL) {
-    const id = env.EMBEDDINGS_MODEL || 'nomic-embed-text';
+    // Multilingual: foreign-language recall@10 31.9 vs 11.6 for
+    // nomic-embed-text, same English quality (ESCI eval, api/README.md).
+    const id = env.EMBEDDINGS_MODEL || 'bge-m3';
     return {
       id,
       model: createOpenAICompatible({

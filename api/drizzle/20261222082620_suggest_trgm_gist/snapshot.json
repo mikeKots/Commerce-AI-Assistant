@@ -1,0 +1,79 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2cfec658-fde2-471a-8928-a1d5d8d898e0",
+  "prevIds": [
+    "9e81e288-ea12-48b9-9005-4fac39e598d3"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "products",
+        "products_name_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.products_name_trgm_idx",
+        "n|idx|public.products_name_trgm_idx",
+        "e|idx|public.products_name_trgm_idx",
+        "n|rel|public.products_name_trgm_idx"
+      ],
+      "reads": [
+        "e|tbl|public.products",
+        "n|sch|public"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "products",
+        "products_name_trgm_gist"
+      ],
+      "writes": [
+        "s|idx|public.products_name_trgm_gist",
+        "n|idx|public.products_name_trgm_gist",
+        "e|idx|public.products_name_trgm_gist",
+        "n|rel|public.products_name_trgm_gist"
+      ],
+      "reads": [
+        "n|tbl|public.products",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "products",
+        "name": "products_name_trgm_gist",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "\"name\" gist_trgm_ops",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gist",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"products_name_trgm_idx\"]"
+    }
+  ]
+}

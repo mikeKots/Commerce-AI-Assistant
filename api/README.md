@@ -51,7 +51,7 @@ the app refuses to start if one is invalid.
 | `NODE_ENV`                   | no       | `development`                   | `development` \| `test` \| `production`                                                                     |
 | `VOYAGE_API_KEY`             | no       | —                               | Voyage AI key → model `voyage-4` (1024 dims)                                                                |
 | `EMBEDDINGS_URL`             | no       | —                               | Any OpenAI-compatible `/v1` endpoint, e.g. Ollama                                                           |
-| `EMBEDDINGS_MODEL`           | no       | `nomic-embed-text`              | Model name for `EMBEDDINGS_URL`                                                                             |
+| `EMBEDDINGS_MODEL`           | no       | `bge-m3`                        | Model name for `EMBEDDINGS_URL`                                                                             |
 | `RATE_LIMIT_PER_MINUTE`      | no       | `100`                           | Requests per minute per client, all routes                                                                  |
 | `PAID_RATE_LIMIT_PER_MINUTE` | no       | `20`                            | Extra limit on routes that call a paid provider (search)                                                    |
 | `VECTOR_MAX_DISTANCE`        | no       | built-in per model              | Max cosine distance (0 < x < 2) for vector matches; overrides the built-in value. Invalid → app won't start |
@@ -75,14 +75,18 @@ Two rankings, merged with Reciprocal Rank Fusion (k = 60):
 - **Vector** (pgvector, cosine): meaning. `something warm for winter` finds
   coats and sweaters with no shared words.
 
-A product found by both lists ranks above one found by a single list.
+A product found by both lists ranks above one found by a single list, and an
+exact SKU match (any case) is always first. With no provider (or when it
+fails) full-text matches any of the query words, products with more of them
+first: shopper queries are long and rarely share every word with a product.
 
 **Relevance threshold.** The vector list always has a "nearest" product, even
 for a query the catalog can't answer. Vector matches farther than a max
 cosine distance are dropped before the merge; full-text matches are never
-dropped. The distance is set per model from the search eval, or by
-`VECTOR_MAX_DISTANCE`. A model with no value (none are calibrated yet) keeps
-every vector match.
+dropped. The distance is set per model from the search eval
+(`nomic-embed-text` 0.39, `bge-m3` 0.50; see [Search quality](#search-quality)),
+or by `VECTOR_MAX_DISTANCE`. Another model (also `voyage-4`, not calibrated
+yet) keeps every vector match.
 
 | `/health` → `search` | When                     | Behaviour                                      |
 | -------------------- | ------------------------ | ---------------------------------------------- |
@@ -115,10 +119,12 @@ in the name: `something warm` finds nothing there, `/search` finds coats.
 
 ### Set up vector search
 
-Local and free, with Ollama:
+Local and free, with Ollama (`bge-m3`, ~1.2 GB, understands queries in any
+language; `EMBEDDINGS_MODEL=nomic-embed-text` is smaller and 3× faster to
+index but English-only):
 
 ```bash
-ollama pull nomic-embed-text
+ollama pull bge-m3
 # api/.env
 EMBEDDINGS_URL=http://localhost:11434/v1
 ```
@@ -149,6 +155,43 @@ npm run embeddings:reindex   # embeds new/changed products only
 - `voyage-4`, `nomic-embed-text` and `bge-m3` have HNSW indexes. Another model works,
   but scans all its vectors (fine for small catalogs); add a partial index
   in a migration for large ones.
+
+## Search quality
+
+Measured with `npm run eval:data` + `npm run search:eval` (local, manual; not
+in CI) on [Amazon ESCI](https://github.com/amazon-research/esci-code)
+(Reddy et al. 2022, Apache-2.0): 500 real shopping queries, each with ~21
+products judged by people as Exact / Substitute / Complement / Irrelevant,
+in a 20,000-product US catalog (judged products + random others). Plus
+`eval/search-cases.json`: the same 50 queries in Ukrainian, German, Chinese,
+Hindi and romanised Hindi, budget queries, out-of-catalog queries and
+vertical traps. 2026-12-22, Ollama on a laptop.
+
+| Search                             | nDCG@10 | judged-only | recall@10 | foreign recall@10 | exact SKU first |
+| ---------------------------------- | ------- | ----------- | --------- | ----------------- | --------------- |
+| full-text only, all words (before) | 33.8    | 34.8        | 27.4      | 1.8               | 20/20           |
+| full-text only, any word (now)     | 49.4    | 51.8        | 43.6      | 11.5              | 20/20           |
+| hybrid `nomic-embed-text`, 0.39    | 57.2    | 59.3        | 51.3      | 10.6              | 20/20           |
+| hybrid `bge-m3`, 0.50 (default)    | 56.8    | 59.4        | 50.9      | 31.0              | 20/20           |
+| hybrid `bge-m3`, no threshold      | 57.5    | 60.1        | 51.7      | 31.9              | 20/20           |
+| suggest                            | 37.6    | 40.0        | 32.5      | –                 | –               |
+
+- nDCG@10 uses the ESCI gains (E 1, S 0.1, C 0.01). Judged-only skips
+  products nobody labelled, so dropping unlabelled results is not free.
+  Foreign recall: the translated queries, scored on the English labels
+  (English recall on the same 50 queries ≈ 51).
+- Threshold = the tightest one losing ≤ 1 point of nDCG@10 (both) and
+  foreign recall@10 against no threshold. Before the exact-SKU rule, hybrid
+  ranked the exact SKU first only 9/20 times.
+- Budgets were kept 10/10, no vertical trap leaked (10/10).
+- Translating foreign queries to English first (`--translate`, `qwen3:8b`)
+  raises foreign recall to 44.6 with either model, at ~0.6 s and one LLM
+  call per foreign query. Not built into `/search` (yet).
+- Speed on 100,000 products (synthetic `bge-m3` vectors, 500 queries):
+  hybrid p95 69 ms including the embedding call, full-text only p95 132 ms,
+  suggest p95 81 ms; as-you-type prefixes (`b`, `bl`, `bla`, …) ≤ 51 ms in
+  the database. Reindex speed: `bge-m3` ~14 products/s, `nomic-embed-text`
+  ~46/s.
 
 ## Authentication
 
@@ -380,6 +423,12 @@ The app closes connections on `SIGTERM` (shutdown hooks are enabled).
 
 > **Known limitations** (tracked for the deploy stage):
 >
+> - Search quality was measured on a 20,000-product ESCI subset; speed on
+>   100,000 products with synthetic vectors. `voyage-4` was not measured
+>   (no billing), so it runs without a relevance threshold.
+> - A custom `EMBEDDINGS_MODEL` has no built-in threshold and no HNSW index
+>   (exact scan of its vectors): add a partial index in a migration and run
+>   the eval before using it on a large catalog.
 > - The query embedding cache lives in memory: each instance has its own,
 >   and it is empty after a restart.
 > - Rate-limit counters live in memory: each instance counts on its own

@@ -68,6 +68,15 @@ describe('GET /products/suggest (e2e)', () => {
     expect(skus(res.body)).toEqual(['MB03', 'X-1']);
   });
 
+  it('a product matching both SKU and name is listed once', async () => {
+    await db
+      .insert(products)
+      .values({ sku: 'PARKA-9', name: 'Parka for kids', priceCents: 1000 });
+
+    const res = await suggest('parka').expect(200);
+    expect(skus(res.body)).toEqual(['PARKA-9', 'MB03']);
+  });
+
   it.each([['%%'], ['__'], ['%'], ["'"]])(
     'treats LIKE wildcards and quotes literally: %j',
     async (q) => {
