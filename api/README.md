@@ -2,8 +2,7 @@
 
 NestJS API over a product catalog in PostgreSQL + pgvector: products CRUD,
 hybrid search (full-text + vector, merged with RRF) and API-key auth for
-writes. See the [root README](../README.md) for the project overview and
-roadmap.
+writes. See the [root README](../README.md) for the project overview.
 
 ## Requirements
 
