@@ -38,7 +38,9 @@ const GET = {
 // Ready to quote: models misread cents (Haiku showed 32900 as 32.90).
 const withPrice = (p: Product) => ({
   ...p,
-  price: (p.priceCents / 100).toFixed(2),
+  price: [(p.priceCents / 100).toFixed(2), p.currency]
+    .filter(Boolean)
+    .join(' '),
 });
 
 // Read-only tools for the agent (@AgentFunction) and MCP clients (@Tool).

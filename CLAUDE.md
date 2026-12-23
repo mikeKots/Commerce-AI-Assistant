@@ -3,8 +3,8 @@
 Platform-agnostic AI shopping assistant: NestJS API over a product catalog with
 hybrid search (pgvector + full-text), an LLM agent and an MCP server.
 Magento is the first catalog source; others (Shopify, WooCommerce) plug in as
-adapters later — keep core modules (products, search, agent) free of
-platform-specific code.
+adapters later (`src/catalog/`) — keep core modules (products, search, agent)
+free of platform-specific code.
 
 ## Layout
 

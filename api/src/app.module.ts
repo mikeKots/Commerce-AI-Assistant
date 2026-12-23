@@ -15,6 +15,7 @@ import type { Env } from './config/env.schema.js';
 import { aiEnv } from './config/ai-env.js';
 import { EmbeddingsModule } from './embeddings/embeddings.module.js';
 import { ReindexJobModule } from './embeddings/reindex-job.module.js';
+import { CatalogModule } from './catalog/catalog.module.js';
 import { AgentModule } from './agent/agent.module.js';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthModule } from './auth/auth.module.js';
@@ -81,6 +82,7 @@ import { Authenticate } from '@nestjs/authentication';
     ProductsModule,
     EmbeddingsModule,
     ReindexJobModule,
+    CatalogModule,
     AgentModule,
     McpModule.forRoot({
       name: 'commerce-ai-assistant',

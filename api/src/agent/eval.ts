@@ -10,6 +10,7 @@ import type { Product } from '../products/products.schema.js';
 //   CHAT_MODEL=llama3.2 npm run agent:eval
 //   npm run agent:eval -- attack       # only prompt-injection cases (or: normal)
 process.env.REINDEX_CRON = ''; // one-off process: no schedule
+process.env.CATALOG_SYNC_CRON = '';
 // Tool calls count against the paid limit; a refused search would fail cases.
 process.env.PAID_RATE_LIMIT_PER_MINUTE = '10000';
 process.env.RATE_LIMIT_PER_MINUTE = '10000';

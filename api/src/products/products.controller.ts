@@ -98,7 +98,7 @@ export class ProductsController {
   ) {
     try {
       const product = await this.products.update(id, body);
-      if (!product) throw new NotFoundException(`product with ${id} not found`);
+      if (!product) throw await this.notWritable(id);
       return product;
     } catch (err) {
       const constraint = violatedConstraint(err, PG_ERROR.uniqueViolation);
@@ -111,6 +111,14 @@ export class ProductsController {
   @HttpCode(HttpStatus.NO_CONTENT) // 204: success, no body
   async remove(@Param('id', { schema: idParamSchema }) id: number) {
     const deleted = await this.products.remove(id);
-    if (!deleted) throw new NotFoundException(`product with ${id} not found`);
+    if (!deleted) throw await this.notWritable(id);
+  }
+
+  private async notWritable(id: number) {
+    return (await this.products.findById(id))
+      ? new ConflictException(
+          `product ${id} is imported from the store: change it there`,
+        )
+      : new NotFoundException(`product with ${id} not found`);
   }
 }

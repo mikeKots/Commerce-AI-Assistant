@@ -1,0 +1,96 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1df8534b-9376-4cac-893e-ccd2fb35bbfe",
+  "prevIds": [
+    "7e09b4ce-dca5-463d-9057-631d3a14a375"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "products",
+        "attributes"
+      ],
+      "writes": [
+        "s|col|public.products.attributes",
+        "n|col|public.products.attributes",
+        "e|col|public.products.attributes"
+      ],
+      "reads": [
+        "n|tbl|public.products",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "recreate_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "products",
+        "search"
+      ],
+      "writes": [
+        "s|col|public.products.search",
+        "n|col|public.products.search",
+        "e|col|public.products.search"
+      ],
+      "reads": [
+        "n|tbl|public.products",
+        "n|sch|public"
+      ],
+      "sqlHash": "4b685d6d48152e4a"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "products",
+        "products_search_idx"
+      ],
+      "writes": [
+        "s|idx|public.products_search_idx",
+        "n|idx|public.products_search_idx",
+        "e|idx|public.products_search_idx",
+        "n|rel|public.products_search_idx"
+      ],
+      "reads": [
+        "n|tbl|public.products",
+        "n|sch|public",
+        "n|col|public.products.search"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "products",
+        "name": "attributes",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"products\",\"search\"]",
+      "set": {
+        "generated": {
+          "as": "setweight(to_tsvector('simple', sku), 'A')\n   || setweight(to_tsvector('english', name), 'B')\n   || setweight(to_tsvector('english', coalesce(description, '')), 'C')\n   || setweight(to_tsvector('english', coalesce(attributes, '')), 'C')",
+          "type": "stored"
+        }
+      }
+    }
+  ]
+}

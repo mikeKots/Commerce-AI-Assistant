@@ -12,6 +12,17 @@ const price = () => optionalNumber(z.number().min(0));
 // USD per UTC day, all instances. Unset = no cap.
 const cap = () => optionalNumber(z.number().positive());
 
+// Server time zone. Empty = off (CLI-only). A typo fails startup instead of
+// silently never running.
+const cron = (byDefault: string) =>
+  z
+    .string()
+    .trim()
+    .default(byDefault)
+    .refine((v) => v === '' || validateCronExpression(v).valid, {
+      message: 'must be a cron expression, e.g. "*/5 * * * *", or empty',
+    });
+
 // An address, a CIDR range, or one of Express' named private ranges. No `true`,
 // hop counts or /0: a caller reaching the API directly could forge its IP.
 const proxyAddress = z
@@ -66,14 +77,17 @@ export const envSchema = z.object({
     (v) => (v === '' ? undefined : v),
     z.coerce.number().gt(0).lt(2).optional(),
   ),
-  // When to embed new/changed products (cron, server time zone). Empty = off
-  // (CLI-only). A typo fails startup instead of silently never running.
-  REINDEX_CRON: z
+  // When to embed new/changed products.
+  REINDEX_CRON: cron('*/5 * * * *'),
+  // Store to import the catalog from; empty = products come over the API only.
+  MAGENTO_URL: z
+    .union([z.literal(''), z.url({ protocol: /^https?$/ })])
+    .default(''),
+  // Magento store view code (language, currency); empty = the default view.
+  MAGENTO_STORE_VIEW: z
     .string()
-    .trim()
-    .default('*/5 * * * *')
-    .refine((v) => v === '' || validateCronExpression(v).valid, {
-      message: 'must be a cron expression, e.g. "*/5 * * * *", or empty',
-    }),
+    .regex(/^\w*$/, 'letters, digits and _ only')
+    .default(''),
+  CATALOG_SYNC_CRON: cron('0 * * * *'),
 });
 export type Env = z.infer<typeof envSchema>;

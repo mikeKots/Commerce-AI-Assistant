@@ -57,6 +57,9 @@ the app refuses to start if one is invalid.
 | `TRUST_PROXY`                | no       | — (none)                        | Reverse proxies in front of the API: IPs, CIDR ranges or `loopback`/`uniquelocal`, comma-separated. See [Behind a reverse proxy](#behind-a-reverse-proxy) |
 | `VECTOR_MAX_DISTANCE`        | no       | built-in per model              | Max cosine distance (0 < x < 2) for vector matches; overrides the built-in value. Invalid → app won't start                                               |
 | `REINDEX_CRON`               | no       | `*/5 * * * *`                   | When to embed new/changed products (server time zone); empty = off. Invalid → app won't start                                                             |
+| `MAGENTO_URL`                | no       | —                               | Store to import the catalog from, e.g. `https://store.com`. See [Catalog import](#catalog-import)                                                         |
+| `MAGENTO_STORE_VIEW`         | no       | default view                    | Magento store view code                                                                                                                                   |
+| `CATALOG_SYNC_CRON`          | no       | `0 * * * *`                     | When to import the catalog (server time zone); empty = off. Invalid → app won't start                                                                     |
 | `ANTHROPIC_API_KEY`          | no       | —                               | Agent LLM: Claude (`claude-haiku-5-5`). An API key from console.anthropic.com, not a claude.ai subscription                                               |
 | `CHAT_URL`                   | no       | —                               | Agent LLM: any OpenAI-compatible `/v1` endpoint, e.g. Ollama `http://localhost:11434/v1`                                                                  |
 | `CHAT_MODEL`                 | no       | `claude-haiku-5-5` / `qwen3:8b` | Model for the provider above                                                                                                                              |
@@ -71,6 +74,35 @@ Embedding provider: `VOYAGE_API_KEY` wins if both are set; with neither, the
 app still runs and search is full-text only. Empty values count as unset.
 Keep real keys in `api/.env` only, never in `.env.example` or `.env.test`.
 
+## Catalog import
+
+Set `MAGENTO_URL` and the store's catalog is imported on `CATALOG_SYNC_CRON`
+(hourly by default), through its public GraphQL API: no token, no module.
+
+```bash
+npm run catalog:sync              # now: import, then embed what changed
+npm run catalog:sync -- --force   # also allow deleting over half the catalog
+# self-hosted:
+docker compose -f docker-compose.prod.yml exec api node dist/catalog/sync.cli.js
+```
+
+- Reads 100 products per page with a 0.5 s pause; 3 attempts per page, 60 s
+  timeout. Only new and changed rows are written.
+- `MAGENTO_STORE_VIEW` picks a store view (language, currency). One view per
+  installation.
+- A product with variants is one row with the lowest price. An exact variant SKU
+  finds it; options and categories are in `attributes` (searched by words, not
+  embedded).
+- Products missing from the store are deleted, except when the read failed or
+  was empty, when the count differs from what the store reports, or when over
+  half would go. The reason is logged and printed as `deletionSkipped`.
+- Imported products (`source: "magento"`) are read-only over the API → 409. A
+  product created over the API with the same SKU is never overwritten or deleted.
+- One import at a time across all instances; the CLI exits with 1 if one is
+  running.
+- A store with a self-signed certificate: point `NODE_EXTRA_CA_CERTS` at its CA
+  file.
+
 ## Search
 
 `GET /products/search?q=<text>&limit=<1–50, default 10>`
@@ -78,7 +110,7 @@ Keep real keys in `api/.env` only, never in `.env.example` or `.env.test`.
 Two rankings, merged with Reciprocal Rank Fusion (k = 60):
 
 - **Full-text** (PostgreSQL `tsvector`): exact codes and words. SKU weighs
-  most, then name, then description. `MB03` finds `MB03`.
+  most, then name, then description and attributes. `MB03` finds `MB03`.
 - **Vector** (pgvector, cosine): meaning. `something warm for winter` finds
   coats and sweaters with no shared words.
 
@@ -200,6 +232,18 @@ vertical traps. 2026-12-22, Ollama on a laptop.
   suggest p95 81 ms; as-you-type prefixes (`b`, `bl`, `bla`, …) ≤ 51 ms in
   the database. Reindex speed: `bge-m3` ~14 products/s, `nomic-embed-text`
   ~46/s.
+
+### Compared with Magento's own search
+
+`npm run search:compare` runs `src/eval/magento-queries.ts` against both on the
+imported catalog. The agent's LLM labels the results without knowing which
+system returned them; labels are kept in `eval/magento-judgments.json`.
+2026-12-22, Hyvä demo store (181 products), `bge-m3`, nDCG@10 ours / Magento:
+codes 97 / 99, keywords 99 / 89, attributes 88 / 76 and 79 / 77, meaning 77 / 53,
+typos 92 / 39, Ukrainian 77 / 0, other languages 95 / 14, all 54 queries 86 / 57.
+Limits of this test: one small English-only demo catalog, default Magento
+settings, queries written by this project, labels by an AI that no person has
+reviewed yet.
 
 ## Authentication
 
@@ -407,11 +451,11 @@ curl -N localhost:3000/agent/chat -H 'content-type: application/json' \
 - The agent quotes each product's own price and never adds prices up: a
   total would skip tax, shipping and discounts, and model arithmetic can be
   wrong. The eval fails any amount not returned by a tool, totals included.
-- Tools return a ready `price` (`"329.00"`) next to `priceCents`: models
+- Tools return a ready `price` (`"329.00 USD"`) next to `priceCents`: models
   misread cents (Haiku quoted 32900 as 32.90).
 - Prompt injection: product text can try to steer the model. Code removes
-  every link, bare domain and email from answers (`[link removed]`): products
-  have no URLs yet, so no link in an answer is legitimate. The instructions
+  every link, bare domain and email from answers (`[link removed]`): show the
+  `url` from the tool results instead, it comes from the database. The instructions
   tell the model not to repeat planted notices, but that is not a guarantee: a
   small model can still repeat the words or a phone number. Tools only read
   the catalog, so data cannot be changed.
@@ -467,23 +511,25 @@ claude mcp add --transport http shop http://localhost:3000/mcp \
 
 ## API
 
-| Method   | Path                | Auth         | Success                              | Errors                                                  |
-| -------- | ------------------- | ------------ | ------------------------------------ | ------------------------------------------------------- |
-| `GET`    | `/health`           | —            | 200                                  | 503 when the database is down                           |
-| `GET`    | `/products`         | optional key | 200, one page                        | 400 invalid `limit` / `after`, 401 bad key              |
-| `GET`    | `/products/suggest` | optional key | 200, up to `limit` (≤ 10, default 5) | 400 empty or too long `q`, invalid `limit`, 401 bad key |
-| `GET`    | `/products/search`  | optional key | 200, ranked list                     | 400 empty or too long `q`, invalid `limit`, 401 bad key |
-| `GET`    | `/products/:id`     | optional key | 200                                  | 400 invalid id, 401 bad key, 404                        |
-| `GET`    | `/usage`            | key          | 200, daily totals                    | 400 invalid `days`, 401                                 |
-| `POST`   | `/agent/chat`       | optional key | 200, SSE stream                      | 400 invalid messages, 401 bad key, 429, 503 agent off   |
-| `POST`   | `/mcp`              | optional key | 200, JSON-RPC                        | 401 bad key; tool errors inside the result              |
-| `POST`   | `/products`         | key          | 201, the product                     | 400 invalid body, 401, 409 duplicate                    |
-| `PATCH`  | `/products/:id`     | key          | 200                                  | 400 empty or invalid body, 401, 404, 409                |
-| `DELETE` | `/products/:id`     | key          | 204                                  | 401, 404                                                |
+| Method   | Path                | Auth         | Success                              | Errors                                                         |
+| -------- | ------------------- | ------------ | ------------------------------------ | -------------------------------------------------------------- |
+| `GET`    | `/health`           | —            | 200                                  | 503 when the database is down                                  |
+| `GET`    | `/products`         | optional key | 200, one page                        | 400 invalid `limit` / `after`, 401 bad key                     |
+| `GET`    | `/products/suggest` | optional key | 200, up to `limit` (≤ 10, default 5) | 400 empty or too long `q`, invalid `limit`, 401 bad key        |
+| `GET`    | `/products/search`  | optional key | 200, ranked list                     | 400 empty or too long `q`, invalid `limit`, 401 bad key        |
+| `GET`    | `/products/:id`     | optional key | 200                                  | 400 invalid id, 401 bad key, 404                               |
+| `GET`    | `/usage`            | key          | 200, daily totals                    | 400 invalid `days`, 401                                        |
+| `POST`   | `/agent/chat`       | optional key | 200, SSE stream                      | 400 invalid messages, 401 bad key, 429, 503 agent off          |
+| `POST`   | `/mcp`              | optional key | 200, JSON-RPC                        | 401 bad key; tool errors inside the result                     |
+| `POST`   | `/products`         | key          | 201, the product                     | 400 invalid body, 401, 409 duplicate                           |
+| `PATCH`  | `/products/:id`     | key          | 200                                  | 400 empty or invalid body, 401, 404, 409 duplicate or imported |
+| `DELETE` | `/products/:id`     | key          | 204                                  | 401, 404, 409 imported                                         |
 
 Product body: `sku` (string), `name` (string), `priceCents` (integer cents,
 ≥ 0), `description` (optional, ≤ 5000 chars). `PATCH` accepts any subset,
-but not an empty object.
+but not an empty object. Responses also carry `currency`, `url`, `imageUrl`,
+`inStock`, `attributes` and `source` (`manual` or `magento`); they are filled by
+the [import](#catalog-import) and can't be set over the API.
 
 Pagination is keyset, not offset: `GET /products?limit=20&after=<last id>`.
 `limit` is 1–100 (default 20); pass the last `id` of a page as `after` to get
@@ -491,20 +537,22 @@ the next one. Stable under concurrent inserts, fast on large tables.
 
 ## Commands
 
-| Command                                   | What it does                                                                                                                |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `npm run start:dev`                       | API with reload on :3000                                                                                                    |
-| `npm run db:migrate`                      | build, then apply migrations                                                                                                |
-| `npm run db:migrate:prod`                 | apply migrations from `dist/` (prod)                                                                                        |
-| `npm run db:generate -- --name <name>`    | new migration from schema changes                                                                                           |
-| `npm run db:seed`                         | load demo products (not in production)                                                                                      |
-| `npm run embeddings:reindex`              | embed new/changed products                                                                                                  |
-| `npm run agent:eval`                      | score the agent on fixed questions                                                                                          |
-| `npm run eval:data -- --size <n>`         | load an ESCI subset into a `*_eval` database (downloads ~1.1 GB once into `api/.cache`, needs ~3 GB RAM)                    |
-| `npm run search:eval`                     | score search + suggest on the loaded ESCI subset and `eval/search-cases.json` (needs `DATABASE_URL` of a `*_eval` database) |
-| `npm run api-key:create -- <name> [days]` | issue an API key                                                                                                            |
-| `npm run api-key:revoke -- <id>`          | revoke an API key                                                                                                           |
-| `npm test` / `npm run test:e2e`           | unit / e2e tests                                                                                                            |
+| Command                                   | What it does                                                                                                                  |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `npm run start:dev`                       | API with reload on :3000                                                                                                      |
+| `npm run db:migrate`                      | build, then apply migrations                                                                                                  |
+| `npm run db:migrate:prod`                 | apply migrations from `dist/` (prod)                                                                                          |
+| `npm run db:generate -- --name <name>`    | new migration from schema changes                                                                                             |
+| `npm run db:seed`                         | load demo products (not in production)                                                                                        |
+| `npm run catalog:sync`                    | import the store's catalog now, then embed changes                                                                            |
+| `npm run search:compare`                  | score our search against Magento's on the imported catalog (needs `MAGENTO_URL`; new results are labelled by the agent's LLM) |
+| `npm run embeddings:reindex`              | embed new/changed products                                                                                                    |
+| `npm run agent:eval`                      | score the agent on fixed questions                                                                                            |
+| `npm run eval:data -- --size <n>`         | load an ESCI subset into a `*_eval` database (downloads ~1.1 GB once into `api/.cache`, needs ~3 GB RAM)                      |
+| `npm run search:eval`                     | score search + suggest on the loaded ESCI subset and `eval/search-cases.json` (needs `DATABASE_URL` of a `*_eval` database)   |
+| `npm run api-key:create -- <name> [days]` | issue an API key                                                                                                              |
+| `npm run api-key:revoke -- <id>`          | revoke an API key                                                                                                             |
+| `npm test` / `npm run test:e2e`           | unit / e2e tests                                                                                                              |
 
 ## Database and migrations
 
@@ -578,8 +626,8 @@ curl localhost:3000/health
 ```
 
 It starts Postgres, applies migrations, then starts the API; if a migration
-fails, the API does not start. The catalog is empty at first. Issue a key for
-the integration that fills it:
+fails, the API does not start. The catalog is empty at first: set `MAGENTO_URL`
+and [import it](#catalog-import), or issue a key for an integration that fills it:
 
 ```bash
 docker compose -f docker-compose.prod.yml exec api node dist/auth/api-key.cli.js create my-store
@@ -592,7 +640,9 @@ docker compose -f docker-compose.prod.yml exec api node dist/auth/api-key.cli.js
   it behind the store's web server with HTTPS and set
   [`TRUST_PROXY`](#behind-a-reverse-proxy). `API_LISTEN` changes the
   address; a store running in its own containers can join the
-  `commerce-ai-assistant_default` network and call `http://api:3000`.
+  `commerce-ai-assistant_default` network and call `http://api:3000`. Careful
+  if the store has a service named `db` too: in a container on both networks
+  that name can then reach the wrong database.
 - Postgres has no published port. Its password is fixed when the data volume
   is first created: editing `.env` later does not change it.
 - Update: back up, `git pull`, then the same `up` command. Migrations run
@@ -643,7 +693,10 @@ fresh Postgres: migrations from the image, `/health`, exit code 0 after
 >   instances need a shared store (Redis).
 > - Each reindex run reads every product to compare hashes: fine for
 >   thousands, slow for hundreds of thousands (fix: an `updated_at`
->   watermark, planned with catalog sync).
+>   watermark).
+> - Catalog import was tried on 181 products. Magento may cap this API at 10,000
+>   results: the import then stays partial and nothing is deleted. Prices over
+>   21,474,836.47 don't fit and are skipped with a warning.
 > - A missed tick (all instances down) is not caught up; the next tick
 >   embeds everything changed since.
 > - Spend totals count only successful calls: a request that timed out may

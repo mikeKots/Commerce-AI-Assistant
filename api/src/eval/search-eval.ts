@@ -43,6 +43,7 @@ const url = process.env.DATABASE_URL;
 if (!url) throw new Error('search:eval: DATABASE_URL is not set');
 assertEvalDatabase(url);
 process.env.REINDEX_CRON = ''; // one-off process: no schedule
+process.env.CATALOG_SYNC_CRON = '';
 
 const { AppModule } = await import('../app.module.js');
 const { ProductsService } = await import('../products/products.service.js');
