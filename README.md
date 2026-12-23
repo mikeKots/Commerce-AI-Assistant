@@ -42,6 +42,14 @@ debatable; no person has reviewed them yet. The first run **lost** on colours
 [labels](api/eval/magento-judgments.json) and the script are in the repo:
 `npm run search:compare`.
 
+A second, public benchmark uses labels made by people:
+[Amazon ESCI](https://github.com/amazon-research/esci-code), 500 real shopping
+queries over 20,000 products. Search by words and meaning together scores
+**56.8** nDCG@10, by words alone 49.4. With 50 queries
+translated into Ukrainian, German, Chinese and Hindi, recall@10 is 31.0, by
+words alone 11.5.
+[Full table and method](api/README.md#search-quality).
+
 ## What it can do
 
 | Feature          | In short                                                                |
